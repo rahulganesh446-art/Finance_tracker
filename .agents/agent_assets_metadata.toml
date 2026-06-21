@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "i9FbIfe-j5oRYwkh7a7A7"
+uri = "file://artifacts/finance-tracker/assets/images/icon.png"
+type = "image"
+title = "finance tracker app icon"
