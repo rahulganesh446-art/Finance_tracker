@@ -18,29 +18,27 @@ interface DonutChartProps {
   centerValue?: string;
 }
 
-export function DonutChart({
-  data,
-  size = 160,
-  thickness = 28,
-  centerLabel,
-  centerValue,
-}: DonutChartProps) {
+export function DonutChart({ data, size = 180, thickness = 32, centerLabel, centerValue }: DonutChartProps) {
   const colors = useColors();
   const radius = (size - thickness) / 2;
   const cx = size / 2;
   const cy = size / 2;
   const circumference = 2 * Math.PI * radius;
+  const gap = 0.02;
 
   const total = data.reduce((s, d) => s + d.value, 0);
 
-  const segments: { offset: number; length: number; color: string }[] = [];
+  type Segment = { offset: number; length: number; color: string };
+  const segments: Segment[] = [];
   let cumulative = 0;
+
   for (const slice of data) {
     if (slice.value <= 0) continue;
     const pct = slice.value / total;
+    const gapFraction = data.length > 1 ? gap : 0;
     segments.push({
-      offset: cumulative * circumference,
-      length: pct * circumference,
+      offset: (cumulative + gapFraction / 2) * circumference,
+      length: Math.max((pct - gapFraction) * circumference, 0),
       color: slice.color,
     });
     cumulative += pct;
@@ -48,21 +46,14 @@ export function DonutChart({
 
   if (total === 0) {
     return (
-      <View style={[styles.empty, { width: size, height: size }]}>
-        <View
-          style={[
-            styles.emptyRing,
-            {
-              width: size - 16,
-              height: size - 16,
-              borderRadius: (size - 16) / 2,
-              borderWidth: thickness,
-              borderColor: colors.border,
-            },
-          ]}
-        />
-        <View style={styles.centerAbsolute}>
-          <Text style={[styles.noData, { color: colors.mutedForeground }]}>No data</Text>
+      <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+        <Svg width={size} height={size}>
+          <Circle cx={cx} cy={cy} r={radius} fill="none" stroke={colors.border} strokeWidth={thickness} />
+        </Svg>
+        <View style={StyleSheet.absoluteFill}>
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+            <Text style={[styles.noData, { color: colors.mutedForeground }]}>No data</Text>
+          </View>
         </View>
       </View>
     );
@@ -72,6 +63,7 @@ export function DonutChart({
     <View style={{ width: size, height: size }}>
       <Svg width={size} height={size}>
         <G rotation="-90" origin={`${cx}, ${cy}`}>
+          <Circle cx={cx} cy={cy} r={radius} fill="none" stroke={colors.border} strokeWidth={thickness} />
           {segments.map((seg, i) => (
             <Circle
               key={i}
@@ -83,14 +75,14 @@ export function DonutChart({
               strokeWidth={thickness}
               strokeDasharray={`${seg.length} ${circumference - seg.length}`}
               strokeDashoffset={-seg.offset}
-              strokeLinecap="round"
+              strokeLinecap="butt"
             />
           ))}
         </G>
       </Svg>
       {centerValue ? (
         <View style={StyleSheet.absoluteFill}>
-          <View style={styles.center}>
+          <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
             <Text style={[styles.centerVal, { color: colors.foreground }]}>{centerValue}</Text>
             {centerLabel ? (
               <Text style={[styles.centerLbl, { color: colors.mutedForeground }]}>{centerLabel}</Text>
@@ -103,32 +95,7 @@ export function DonutChart({
 }
 
 const styles = StyleSheet.create({
-  empty: {
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  emptyRing: {},
-  centerAbsolute: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  noData: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-  },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  centerVal: {
-    fontSize: 16,
-    fontFamily: "Inter_700Bold",
-  },
-  centerLbl: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
-    marginTop: 2,
-  },
+  noData: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  centerVal: { fontSize: 17, fontFamily: "Inter_700Bold", textAlign: "center" },
+  centerLbl: { fontSize: 11, fontFamily: "Inter_400Regular", marginTop: 3, textAlign: "center" },
 });

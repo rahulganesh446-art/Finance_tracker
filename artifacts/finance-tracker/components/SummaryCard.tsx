@@ -14,36 +14,20 @@ interface SummaryCardProps {
   trendUp?: boolean;
 }
 
-export function SummaryCard({
-  label,
-  amount,
-  icon,
-  iconColor,
-  iconBg,
-  trend,
-  trendUp,
-}: SummaryCardProps) {
+export function SummaryCard({ label, amount, icon, iconColor, iconBg, trend, trendUp }: SummaryCardProps) {
   const colors = useColors();
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <View style={[styles.card, { backgroundColor: colors.card }]}>
       <View style={[styles.iconWrap, { backgroundColor: iconBg }]}>
         <Feather name={icon as any} size={18} color={iconColor} />
       </View>
       <Text style={[styles.label, { color: colors.mutedForeground }]}>{label}</Text>
-      <Text style={[styles.amount, { color: colors.foreground }]} numberOfLines={1}>
-        {amount}
-      </Text>
+      <Text style={[styles.amount, { color: colors.foreground }]} numberOfLines={1}>{amount}</Text>
       {trend ? (
         <View style={styles.trendRow}>
-          <Feather
-            name={trendUp ? "trending-up" : "trending-down"}
-            size={11}
-            color={trendUp ? "#00C896" : "#FF5757"}
-          />
-          <Text style={[styles.trend, { color: trendUp ? "#00C896" : "#FF5757" }]}>
-            {" "}{trend}
-          </Text>
+          <Feather name={trendUp ? "trending-up" : "trending-down"} size={11} color={trendUp ? colors.income : colors.expense} />
+          <Text style={[styles.trend, { color: trendUp ? colors.income : colors.expense }]}> {trend}</Text>
         </View>
       ) : null}
     </View>
@@ -55,8 +39,12 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 16,
     padding: 14,
-    borderWidth: 1,
     gap: 6,
+    shadowColor: "#7C3AED",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
   iconWrap: {
     width: 36,
@@ -66,22 +54,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 2,
   },
-  label: {
-    fontSize: 11,
-    fontFamily: "Inter_500Medium",
-    letterSpacing: 0.3,
-    textTransform: "uppercase",
-  },
-  amount: {
-    fontSize: 18,
-    fontFamily: "Inter_700Bold",
-  },
-  trendRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  trend: {
-    fontSize: 11,
-    fontFamily: "Inter_500Medium",
-  },
+  label: { fontSize: 11, fontFamily: "Inter_500Medium", letterSpacing: 0.3, textTransform: "uppercase" },
+  amount: { fontSize: 18, fontFamily: "Inter_700Bold" },
+  trendRow: { flexDirection: "row", alignItems: "center" },
+  trend: { fontSize: 11, fontFamily: "Inter_500Medium" },
 });

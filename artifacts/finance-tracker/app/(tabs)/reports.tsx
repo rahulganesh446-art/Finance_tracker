@@ -1,3 +1,5 @@
+import { Feather } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import React, { useMemo, useState } from "react";
 import {
   Platform,
@@ -9,7 +11,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { BarChart } from "@/components/BarChart";
 import { DonutChart } from "@/components/DonutChart";
 import { ALL_DEFAULT_CATEGORIES } from "@/constants/categories";
 import { useFinance } from "@/context/FinanceContext";
@@ -17,76 +18,49 @@ import { useColors } from "@/hooks/useColors";
 
 type Period = "1m" | "3m" | "6m" | "12m";
 
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+
 export default function ReportsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { getMonthTransactions, getMonthlyData, formatAmount, categories } = useFinance();
-  const [period, setPeriod] = useState<Period>("3m");
-
+  const [tab, setTab] = useState<"expense" | "income">("expense");
+  const [period, setPeriod] = useState<Period>("1m");
   const periodMonths: Record<Period, number> = { "1m": 1, "3m": 3, "6m": 6, "12m": 12 };
 
+  const topPad = Platform.OS === "web" ? 24 : insets.top;
+
   const now = new Date();
-  const thisMonth = useMemo(
-    () => getMonthTransactions(now.getFullYear(), now.getMonth() + 1),
-    [getMonthTransactions]
-  );
-  const monthlyData = useMemo(
-    () => getMonthlyData(periodMonths[period]),
-    [getMonthlyData, period]
-  );
+  const monthlyData = useMemo(() => getMonthlyData(periodMonths[period]), [getMonthlyData, period]);
 
-  const totalIncome = useMemo(
-    () => monthlyData.reduce((s, m) => s + m.income, 0),
-    [monthlyData]
-  );
-  const totalExpense = useMemo(
-    () => monthlyData.reduce((s, m) => s + m.expense, 0),
-    [monthlyData]
-  );
+  const allPeriodTx = useMemo(() => {
+    const txs = [];
+    for (let i = 0; i < periodMonths[period]; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      txs.push(...getMonthTransactions(d.getFullYear(), d.getMonth() + 1));
+    }
+    return txs;
+  }, [getMonthTransactions, period]);
+
+  const totalIncome = useMemo(() => monthlyData.reduce((s, m) => s + m.income, 0), [monthlyData]);
+  const totalExpense = useMemo(() => monthlyData.reduce((s, m) => s + m.expense, 0), [monthlyData]);
   const netSavings = totalIncome - totalExpense;
-  const savingsRate = totalIncome > 0 ? (netSavings / totalIncome) * 100 : 0;
 
-  const expenseCategoryTotals = useMemo(() => {
-    const now = new Date();
-    const allTx = [];
-    for (let i = 0; i < periodMonths[period]; i++) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      allTx.push(...getMonthTransactions(d.getFullYear(), d.getMonth() + 1));
-    }
+  const categoryData = useMemo(() => {
     const map: Record<string, number> = {};
-    allTx.filter((t) => t.type === "expense").forEach((t) => {
+    allPeriodTx.filter((t) => t.type === tab).forEach((t) => {
       map[t.category] = (map[t.category] || 0) + t.amount;
     });
     return Object.entries(map)
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 6)
       .map(([cat, val]) => {
         const catDef = [...categories, ...ALL_DEFAULT_CATEGORIES].find((c) => c.name === cat);
         return { label: cat, value: val, color: catDef?.color ?? "#8D96A0" };
       });
-  }, [getMonthTransactions, period, categories]);
+  }, [allPeriodTx, tab, categories]);
 
-  const incomeCategoryTotals = useMemo(() => {
-    const now = new Date();
-    const allTx = [];
-    for (let i = 0; i < periodMonths[period]; i++) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      allTx.push(...getMonthTransactions(d.getFullYear(), d.getMonth() + 1));
-    }
-    const map: Record<string, number> = {};
-    allTx.filter((t) => t.type === "income").forEach((t) => {
-      map[t.category] = (map[t.category] || 0) + t.amount;
-    });
-    return Object.entries(map)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 4)
-      .map(([cat, val]) => {
-        const catDef = [...categories, ...ALL_DEFAULT_CATEGORIES].find((c) => c.name === cat);
-        return { label: cat, value: val, color: catDef?.color ?? "#8D96A0" };
-      });
-  }, [getMonthTransactions, period, categories]);
+  const total = tab === "expense" ? totalExpense : totalIncome;
 
-  const topInsetPad = Platform.OS === "web" ? 67 : insets.top;
   const PERIODS: { key: Period; label: string }[] = [
     { key: "1m", label: "1M" },
     { key: "3m", label: "3M" },
@@ -96,32 +70,18 @@ export default function ReportsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: topInsetPad + 16, paddingBottom: insets.bottom + 40 },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header */}
+      {/* Header */}
+      <View style={[styles.topBar, { paddingTop: topPad + 8, backgroundColor: colors.background }]}>
         <View style={styles.headerRow}>
-          <Text style={[styles.title, { color: colors.foreground }]}>Reports</Text>
-          <View style={[styles.periodPicker, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+          <Text style={[styles.title, { color: colors.foreground }]}>Report</Text>
+          <View style={[styles.periodPicker, { backgroundColor: colors.card }]}>
             {PERIODS.map((p) => (
               <TouchableOpacity
                 key={p.key}
-                style={[
-                  styles.periodBtn,
-                  period === p.key && { backgroundColor: colors.primary },
-                ]}
+                style={[styles.periodBtn, period === p.key && { backgroundColor: colors.primary }]}
                 onPress={() => setPeriod(p.key)}
               >
-                <Text
-                  style={[
-                    styles.periodText,
-                    { color: period === p.key ? colors.primaryForeground : colors.mutedForeground },
-                  ]}
-                >
+                <Text style={[styles.periodText, { color: period === p.key ? "#FFF" : colors.mutedForeground }]}>
                   {p.label}
                 </Text>
               </TouchableOpacity>
@@ -129,145 +89,115 @@ export default function ReportsScreen() {
           </View>
         </View>
 
-        {/* KPI Cards */}
-        <View style={[styles.kpiRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.kpi}>
-            <Text style={[styles.kpiVal, { color: colors.income }]}>{formatAmount(totalIncome)}</Text>
-            <Text style={[styles.kpiLabel, { color: colors.mutedForeground }]}>Income</Text>
-          </View>
-          <View style={[styles.kpiDivider, { backgroundColor: colors.border }]} />
-          <View style={styles.kpi}>
-            <Text style={[styles.kpiVal, { color: colors.expense }]}>{formatAmount(totalExpense)}</Text>
-            <Text style={[styles.kpiLabel, { color: colors.mutedForeground }]}>Expenses</Text>
-          </View>
-          <View style={[styles.kpiDivider, { backgroundColor: colors.border }]} />
-          <View style={styles.kpi}>
-            <Text style={[styles.kpiVal, { color: netSavings >= 0 ? colors.income : colors.expense }]}>
-              {netSavings >= 0 ? "" : "−"}{formatAmount(Math.abs(netSavings))}
+        {/* Expenses / Income toggle */}
+        <View style={[styles.tabToggle, { backgroundColor: colors.card }]}>
+          <TouchableOpacity
+            style={[styles.tabBtn, tab === "expense" && { backgroundColor: colors.background }]}
+            onPress={() => setTab("expense")}
+          >
+            <Text style={[styles.tabBtnText, { color: tab === "expense" ? colors.primary : colors.mutedForeground, fontFamily: tab === "expense" ? "Inter_600SemiBold" : "Inter_400Regular" }]}>
+              Expenses
             </Text>
-            <Text style={[styles.kpiLabel, { color: colors.mutedForeground }]}>Net Saved</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.tabBtn, tab === "income" && { backgroundColor: colors.background }]}
+            onPress={() => setTab("income")}
+          >
+            <Text style={[styles.tabBtnText, { color: tab === "income" ? colors.primary : colors.mutedForeground, fontFamily: tab === "income" ? "Inter_600SemiBold" : "Inter_400Regular" }]}>
+              Income
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Main donut section */}
+        <View style={[styles.donutCard, { backgroundColor: colors.card }]}>
+          <View style={styles.donutCardTop}>
+            <Text style={[styles.donutReportLabel, { color: colors.mutedForeground }]}>
+              {tab === "expense" ? "Expenses" : "Income"} Report
+            </Text>
+            <TouchableOpacity style={[styles.chartTypeBtn, { backgroundColor: colors.secondary }]}>
+              <Feather name="bar-chart-2" size={14} color={colors.primary} />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.donutRow}>
+            <DonutChart
+              data={categoryData}
+              size={180}
+              thickness={32}
+              centerLabel={tab === "expense" ? "Total Expenses" : "Total Income"}
+              centerValue={formatAmount(total)}
+            />
+          </View>
+
+          {/* KPI row */}
+          <View style={[styles.kpiRow, { borderTopColor: colors.border }]}>
+            <View style={styles.kpi}>
+              <Text style={[styles.kpiLabel, { color: colors.mutedForeground }]}>Income</Text>
+              <Text style={[styles.kpiVal, { color: colors.income }]}>{formatAmount(totalIncome)}</Text>
+            </View>
+            <View style={[styles.kpiDivider, { backgroundColor: colors.border }]} />
+            <View style={styles.kpi}>
+              <Text style={[styles.kpiLabel, { color: colors.mutedForeground }]}>Expenses</Text>
+              <Text style={[styles.kpiVal, { color: colors.expense }]}>{formatAmount(totalExpense)}</Text>
+            </View>
+            <View style={[styles.kpiDivider, { backgroundColor: colors.border }]} />
+            <View style={styles.kpi}>
+              <Text style={[styles.kpiLabel, { color: colors.mutedForeground }]}>Saved</Text>
+              <Text style={[styles.kpiVal, { color: netSavings >= 0 ? colors.income : colors.expense }]}>
+                {netSavings >= 0 ? "" : "−"}{formatAmount(Math.abs(netSavings))}
+              </Text>
+            </View>
           </View>
         </View>
 
-        {/* Savings rate */}
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Savings Rate</Text>
-            <Text
-              style={[
-                styles.kpiVal,
-                { color: savingsRate >= 0 ? colors.income : colors.expense },
-              ]}
-            >
-              {savingsRate.toFixed(1)}%
-            </Text>
-          </View>
-          <View style={[styles.track, { backgroundColor: colors.muted }]}>
-            <View
-              style={[
-                styles.trackFill,
-                {
-                  width: `${Math.min(Math.max(savingsRate, 0), 100)}%`,
-                  backgroundColor: savingsRate >= 20 ? colors.income : savingsRate >= 10 ? "#F7DC6F" : colors.expense,
-                },
-              ]}
-            />
-          </View>
-          <Text style={[styles.trackHint, { color: colors.mutedForeground }]}>
-            {savingsRate >= 20 ? "Great savings habit!" : savingsRate >= 10 ? "Room for improvement" : "Try to save more"}
+        {/* Category breakdown */}
+        <View style={styles.breakdownHeader}>
+          <Text style={[styles.breakdownTitle, { color: colors.mutedForeground }]}>
+            All {tab === "expense" ? "Expenses" : "Income"}
+          </Text>
+          <Text style={[styles.breakdownTotal, { color: colors.mutedForeground }]}>
+            Total {formatAmount(total)}
           </Text>
         </View>
 
-        {/* Monthly Bar Chart */}
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Income vs Expenses</Text>
-          <BarChart data={monthlyData} height={160} />
-        </View>
-
-        {/* Expense Breakdown */}
-        <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Expense Breakdown</Text>
-          <View style={styles.donutSection}>
-            <DonutChart
-              data={expenseCategoryTotals}
-              size={140}
-              thickness={24}
-              centerLabel="Expenses"
-              centerValue={formatAmount(totalExpense)}
-            />
-            <View style={styles.legendList}>
-              {expenseCategoryTotals.map((item, i) => (
-                <View key={i} style={styles.legendRow}>
-                  <View style={[styles.dot, { backgroundColor: item.color }]} />
-                  <Text style={[styles.legendLabel, { color: colors.foreground }]} numberOfLines={1}>
-                    {item.label}
-                  </Text>
-                  <Text style={[styles.legendAmt, { color: colors.mutedForeground }]}>
-                    {((item.value / Math.max(totalExpense, 1)) * 100).toFixed(0)}%
-                  </Text>
+        {categoryData.map((item, i) => {
+          const pct = total > 0 ? item.value / total : 0;
+          const prevMonth = period === "1m" && i < 3;
+          return (
+            <View key={i} style={[styles.catRow, { backgroundColor: colors.card }]}>
+              <View style={[styles.catDot, { backgroundColor: item.color + "22" }]}>
+                <View style={[styles.dot, { backgroundColor: item.color }]} />
+              </View>
+              <View style={styles.catInfo}>
+                <View style={styles.catTopRow}>
+                  <Text style={[styles.catName, { color: colors.foreground }]} numberOfLines={1}>{item.label}</Text>
+                  <Text style={[styles.catAmt, { color: colors.foreground }]}>{formatAmount(item.value)}</Text>
                 </View>
-              ))}
-            </View>
-          </View>
-        </View>
-
-        {/* Income Sources */}
-        {incomeCategoryTotals.length > 0 ? (
-          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Income Sources</Text>
-            <View style={styles.donutSection}>
-              <DonutChart
-                data={incomeCategoryTotals}
-                size={140}
-                thickness={24}
-                centerLabel="Income"
-                centerValue={formatAmount(totalIncome)}
-              />
-              <View style={styles.legendList}>
-                {incomeCategoryTotals.map((item, i) => (
-                  <View key={i} style={styles.legendRow}>
-                    <View style={[styles.dot, { backgroundColor: item.color }]} />
-                    <Text style={[styles.legendLabel, { color: colors.foreground }]} numberOfLines={1}>
-                      {item.label}
-                    </Text>
-                    <Text style={[styles.legendAmt, { color: colors.mutedForeground }]}>
-                      {formatAmount(item.value)}
-                    </Text>
+                <View style={styles.catBottomRow}>
+                  <Text style={[styles.catPct, { color: colors.mutedForeground }]}>
+                    {(pct * 100).toFixed(0)}% of total
+                  </Text>
+                  <View style={[styles.miniTrack, { backgroundColor: colors.secondary }]}>
+                    <View style={[styles.miniFill, { width: `${pct * 100}%`, backgroundColor: item.color }]} />
                   </View>
-                ))}
+                </View>
               </View>
             </View>
-          </View>
-        ) : null}
+          );
+        })}
 
-        {/* Top Expenses */}
-        {expenseCategoryTotals.length > 0 ? (
-          <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Top Categories</Text>
-            {expenseCategoryTotals.map((item, i) => {
-              const pct = totalExpense > 0 ? item.value / totalExpense : 0;
-              return (
-                <View key={i} style={styles.catRow}>
-                  <View style={styles.catLeft}>
-                    <View style={[styles.dot, { backgroundColor: item.color, width: 10, height: 10, borderRadius: 5 }]} />
-                    <Text style={[styles.catName, { color: colors.foreground }]} numberOfLines={1}>
-                      {item.label}
-                    </Text>
-                  </View>
-                  <View style={styles.catRight}>
-                    <Text style={[styles.catAmt, { color: colors.foreground }]}>{formatAmount(item.value)}</Text>
-                    <View style={[styles.miniTrack, { backgroundColor: colors.muted }]}>
-                      <View style={[styles.miniFill, { width: `${pct * 100}%`, backgroundColor: item.color }]} />
-                    </View>
-                    <Text style={[styles.catPct, { color: colors.mutedForeground }]}>
-                      {(pct * 100).toFixed(0)}%
-                    </Text>
-                  </View>
-                </View>
-              );
-            })}
+        {categoryData.length === 0 && (
+          <View style={[styles.emptyCard, { backgroundColor: colors.card }]}>
+            <Feather name="pie-chart" size={32} color={colors.mutedForeground} />
+            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>No data for this period</Text>
           </View>
-        ) : null}
+        )}
       </ScrollView>
     </View>
   );
@@ -275,35 +205,79 @@ export default function ReportsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingHorizontal: 16, gap: 12 },
-  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 },
-  title: { fontSize: 28, fontFamily: "Inter_700Bold" },
-  periodPicker: { flexDirection: "row", borderRadius: 10, borderWidth: 1, padding: 3, gap: 2 },
+  topBar: { paddingHorizontal: 16, paddingBottom: 14, gap: 12 },
+  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  title: { fontSize: 26, fontFamily: "Inter_700Bold" },
+  periodPicker: {
+    flexDirection: "row",
+    borderRadius: 10,
+    padding: 3,
+    gap: 2,
+    shadowColor: "#7C3AED",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
   periodBtn: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 7 },
   periodText: { fontSize: 12, fontFamily: "Inter_600SemiBold" },
-  kpiRow: { flexDirection: "row", borderRadius: 16, borderWidth: 1, padding: 16 },
+  tabToggle: {
+    flexDirection: "row",
+    borderRadius: 12,
+    padding: 4,
+    gap: 4,
+    shadowColor: "#7C3AED",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  tabBtn: { flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: "center" },
+  tabBtnText: { fontSize: 14 },
+  content: { paddingHorizontal: 16, gap: 10 },
+  donutCard: {
+    borderRadius: 20,
+    padding: 16,
+    shadowColor: "#7C3AED",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  donutCardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
+  donutReportLabel: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  chartTypeBtn: { width: 32, height: 32, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  donutRow: { alignItems: "center", marginBottom: 16 },
+  kpiRow: { flexDirection: "row", borderTopWidth: 1, paddingTop: 14 },
   kpi: { flex: 1, alignItems: "center", gap: 4 },
-  kpiVal: { fontSize: 15, fontFamily: "Inter_700Bold" },
   kpiLabel: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  kpiVal: { fontSize: 14, fontFamily: "Inter_700Bold" },
   kpiDivider: { width: 1, marginVertical: 4 },
-  section: { borderRadius: 16, padding: 16, borderWidth: 1, gap: 12 },
-  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  sectionTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  track: { height: 8, borderRadius: 4, overflow: "hidden" },
-  trackFill: { height: 8, borderRadius: 4 },
-  trackHint: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  donutSection: { flexDirection: "row", alignItems: "center", gap: 16 },
-  legendList: { flex: 1, gap: 8 },
-  legendRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  dot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
-  legendLabel: { flex: 1, fontSize: 12, fontFamily: "Inter_500Medium" },
-  legendAmt: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  catRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  catLeft: { flexDirection: "row", alignItems: "center", gap: 8, width: 130 },
-  catName: { fontSize: 13, fontFamily: "Inter_500Medium", flex: 1 },
-  catRight: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8 },
-  catAmt: { fontSize: 13, fontFamily: "Inter_600SemiBold", minWidth: 70, textAlign: "right" },
+  breakdownHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 4 },
+  breakdownTitle: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  breakdownTotal: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  catRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 14,
+    borderRadius: 14,
+    gap: 12,
+    shadowColor: "#7C3AED",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
+  },
+  catDot: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  catInfo: { flex: 1, gap: 6 },
+  catTopRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  catName: { fontSize: 14, fontFamily: "Inter_500Medium", flex: 1 },
+  catAmt: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  catBottomRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  catPct: { fontSize: 11, fontFamily: "Inter_400Regular", minWidth: 70 },
   miniTrack: { flex: 1, height: 4, borderRadius: 2, overflow: "hidden" },
   miniFill: { height: 4, borderRadius: 2 },
-  catPct: { fontSize: 11, fontFamily: "Inter_400Regular", minWidth: 32, textAlign: "right" },
+  emptyCard: { borderRadius: 20, padding: 40, alignItems: "center", gap: 12 },
+  emptyText: { fontSize: 14, fontFamily: "Inter_400Regular" },
 });

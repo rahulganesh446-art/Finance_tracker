@@ -1,145 +1,160 @@
-import { BlurView } from "expo-blur";
-import { isLiquidGlassAvailable } from "expo-glass-effect";
-import { Tabs } from "expo-router";
-import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
-import { SymbolView } from "expo-symbols";
 import { Feather } from "@expo/vector-icons";
+import { router, Tabs, useSegments } from "expo-router";
 import React from "react";
-import { Platform, StyleSheet, View, useColorScheme } from "react-native";
+import {
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
 
-function NativeTabLayout() {
-  return (
-    <NativeTabs>
-      <NativeTabs.Trigger name="index">
-        <Icon sf={{ default: "house", selected: "house.fill" }} />
-        <Label>Dashboard</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="transactions">
-        <Icon sf={{ default: "list.bullet", selected: "list.bullet" }} />
-        <Label>Transactions</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="budgets">
-        <Icon sf={{ default: "chart.pie", selected: "chart.pie.fill" }} />
-        <Label>Budgets</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="reports">
-        <Icon sf={{ default: "chart.bar", selected: "chart.bar.fill" }} />
-        <Label>Reports</Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="settings">
-        <Icon sf={{ default: "gearshape", selected: "gearshape.fill" }} />
-        <Label>Settings</Label>
-      </NativeTabs.Trigger>
-    </NativeTabs>
-  );
-}
+type TabRoute = {
+  key: string;
+  name: string;
+};
 
-function ClassicTabLayout() {
+function CustomTabBar({
+  state,
+  navigation,
+}: {
+  state: { routes: TabRoute[]; index: number };
+  navigation: any;
+}) {
   const colors = useColors();
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
-  const isIOS = Platform.OS === "ios";
-  const isWeb = Platform.OS === "web";
+  const insets = useSafeAreaInsets();
+
+  const tabs = [
+    { name: "index", label: "Home", icon: "home" },
+    { name: "transactions", label: "Report", icon: "bar-chart-2" },
+    { name: "add", label: "", icon: "plus" },
+    { name: "budgets", label: "Plan", icon: "target" },
+    { name: "settings", label: "Settings", icon: "settings" },
+  ];
 
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.mutedForeground,
-        headerShown: false,
-        tabBarStyle: {
-          position: "absolute",
-          backgroundColor: isIOS ? "transparent" : colors.background,
-          borderTopWidth: 1,
+    <View
+      style={[
+        styles.tabBar,
+        {
+          backgroundColor: colors.card,
           borderTopColor: colors.border,
-          elevation: 0,
-          height: isWeb ? 84 : 60,
-          paddingBottom: isWeb ? 34 : 8,
+          paddingBottom: insets.bottom || 8,
         },
-        tabBarLabelStyle: {
-          fontFamily: "Inter_500Medium",
-          fontSize: 10,
-          marginTop: 2,
-        },
-        tabBarBackground: () =>
-          isIOS ? (
-            <BlurView
-              intensity={100}
-              tint={isDark ? "dark" : "light"}
-              style={StyleSheet.absoluteFill}
-            />
-          ) : null,
-      }}
+      ]}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: "Dashboard",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="house" tintColor={color} size={22} />
-            ) : (
-              <Feather name="home" size={20} color={color} />
-            ),
-        }}
-      />
-      <Tabs.Screen
-        name="transactions"
-        options={{
-          title: "Transactions",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="list.bullet" tintColor={color} size={22} />
-            ) : (
-              <Feather name="list" size={20} color={color} />
-            ),
-        }}
-      />
-      <Tabs.Screen
-        name="budgets"
-        options={{
-          title: "Budgets",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="chart.pie" tintColor={color} size={22} />
-            ) : (
-              <Feather name="target" size={20} color={color} />
-            ),
-        }}
-      />
-      <Tabs.Screen
-        name="reports"
-        options={{
-          title: "Reports",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="chart.bar" tintColor={color} size={22} />
-            ) : (
-              <Feather name="bar-chart-2" size={20} color={color} />
-            ),
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: "Settings",
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="gearshape" tintColor={color} size={22} />
-            ) : (
-              <Feather name="settings" size={20} color={color} />
-            ),
-        }}
-      />
-    </Tabs>
+      {tabs.map((tab, i) => {
+        const route = state.routes.find((r: TabRoute) => r.name === tab.name);
+        const isActive = route
+          ? state.routes.indexOf(route) === state.index
+          : false;
+
+        if (tab.name === "add") {
+          return (
+            <View key="add" style={styles.fabWrapper}>
+              <TouchableOpacity
+                style={[styles.fab, { backgroundColor: colors.primary }]}
+                onPress={() => router.push("/add-transaction")}
+                activeOpacity={0.85}
+              >
+                <Feather name="plus" size={26} color="#FFF" />
+              </TouchableOpacity>
+            </View>
+          );
+        }
+
+        return (
+          <TouchableOpacity
+            key={tab.name}
+            style={styles.tabItem}
+            onPress={() => {
+              if (!route) return;
+              const event = navigation.emit({
+                type: "tabPress",
+                target: route.key,
+                canPreventDefault: true,
+              });
+              if (!event.defaultPrevented) {
+                navigation.navigate(tab.name);
+              }
+            }}
+            activeOpacity={0.7}
+          >
+            <Feather
+              name={tab.icon as any}
+              size={20}
+              color={isActive ? colors.primary : colors.mutedForeground}
+            />
+            <Text
+              style={[
+                styles.tabLabel,
+                { color: isActive ? colors.primary : colors.mutedForeground },
+              ]}
+            >
+              {tab.label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
   );
 }
 
 export default function TabLayout() {
-  if (isLiquidGlassAvailable()) {
-    return <NativeTabLayout />;
-  }
-  return <ClassicTabLayout />;
+  return (
+    <Tabs
+      tabBar={(props) => <CustomTabBar {...(props as any)} />}
+      screenOptions={{ headerShown: false }}
+    >
+      <Tabs.Screen name="index" />
+      <Tabs.Screen name="transactions" />
+      <Tabs.Screen name="add" />
+      <Tabs.Screen name="budgets" />
+      <Tabs.Screen name="settings" />
+      <Tabs.Screen name="reports" options={{ href: null }} />
+    </Tabs>
+  );
 }
+
+const styles = StyleSheet.create({
+  tabBar: {
+    flexDirection: "row",
+    borderTopWidth: 1,
+    paddingTop: 10,
+    shadowColor: "#7C3AED",
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 16,
+    elevation: 16,
+  },
+  tabItem: {
+    flex: 1,
+    alignItems: "center",
+    gap: 4,
+  },
+  tabLabel: {
+    fontSize: 10,
+    fontFamily: "Inter_500Medium",
+  },
+  fabWrapper: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: -24,
+  },
+  fab: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#7C3AED",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    elevation: 12,
+  },
+});

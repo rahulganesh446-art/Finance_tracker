@@ -23,6 +23,10 @@ function formatDate(dateStr: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
+function formatPaymentLabel(pm: string): string {
+  return pm.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 export function TransactionItem({ transaction, onPress }: TransactionItemProps) {
   const colors = useColors();
   const { formatAmount, deleteTransaction, categories } = useFinance();
@@ -38,35 +42,37 @@ export function TransactionItem({ transaction, onPress }: TransactionItemProps) 
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     Alert.alert("Delete Transaction", "Are you sure you want to delete this transaction?", [
       { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => deleteTransaction(transaction.id),
-      },
+      { text: "Delete", style: "destructive", onPress: () => deleteTransaction(transaction.id) },
     ]);
   };
 
   return (
-    <View style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}>
+    <View style={[styles.row, { backgroundColor: colors.card }]}>
       <TouchableOpacity style={styles.mainArea} onPress={onPress} activeOpacity={0.75}>
-        <View style={[styles.iconWrap, { backgroundColor: iconColor + "22" }]}>
+        <View style={[styles.iconWrap, { backgroundColor: iconColor + "18" }]}>
           <Feather name={iconName as any} size={18} color={iconColor} />
         </View>
         <View style={styles.info}>
           <Text style={[styles.category, { color: colors.foreground }]} numberOfLines={1}>
             {transaction.category}
           </Text>
-          <Text style={[styles.desc, { color: colors.mutedForeground }]} numberOfLines={1}>
-            {transaction.description || formatDate(transaction.date)}
-          </Text>
+          <View style={styles.tagRow}>
+            {transaction.description ? (
+              <View style={[styles.tag, { backgroundColor: colors.secondary }]}>
+                <Text style={[styles.tagText, { color: colors.mutedForeground }]} numberOfLines={1}>
+                  {transaction.description}
+                </Text>
+              </View>
+            ) : null}
+            <View style={[styles.tag, { backgroundColor: colors.secondary }]}>
+              <Text style={[styles.tagText, { color: colors.mutedForeground }]}>
+                {formatPaymentLabel(transaction.paymentMethod)}
+              </Text>
+            </View>
+          </View>
         </View>
         <View style={styles.right}>
-          <Text
-            style={[
-              styles.amount,
-              { color: isExpense ? colors.expense : colors.income },
-            ]}
-          >
+          <Text style={[styles.amount, { color: isExpense ? colors.expense : colors.income }]}>
             {isExpense ? "−" : "+"}{formatAmount(transaction.amount)}
           </Text>
           <Text style={[styles.date, { color: colors.mutedForeground }]}>
@@ -78,9 +84,8 @@ export function TransactionItem({ transaction, onPress }: TransactionItemProps) 
         style={[styles.deleteBtn, { borderLeftColor: colors.border }]}
         onPress={handleDelete}
         activeOpacity={0.7}
-        hitSlop={4}
       >
-        <Feather name="trash-2" size={15} color={colors.expense} />
+        <Feather name="trash-2" size={14} color={colors.expense} />
       </TouchableOpacity>
     </View>
   );
@@ -91,9 +96,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderRadius: 14,
-    borderWidth: 1,
-    marginBottom: 8,
+    marginBottom: 10,
     overflow: "hidden",
+    shadowColor: "#7C3AED",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 6,
+    elevation: 2,
   },
   mainArea: {
     flex: 1,
@@ -102,42 +111,30 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 12,
   },
-  deleteBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    borderLeftWidth: 1,
-  },
   iconWrap: {
     width: 44,
     height: 44,
-    borderRadius: 12,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
-  info: {
-    flex: 1,
-    gap: 3,
+  info: { flex: 1, gap: 4 },
+  category: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  tagRow: { flexDirection: "row", gap: 4, flexWrap: "wrap" },
+  tag: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
   },
-  category: {
-    fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
-  },
-  desc: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-  },
-  right: {
-    alignItems: "flex-end",
-    gap: 3,
-  },
-  amount: {
-    fontSize: 15,
-    fontFamily: "Inter_700Bold",
-  },
-  date: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
+  tagText: { fontSize: 10, fontFamily: "Inter_400Regular" },
+  right: { alignItems: "flex-end", gap: 3 },
+  amount: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  date: { fontSize: 11, fontFamily: "Inter_400Regular" },
+  deleteBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    borderLeftWidth: 1,
   },
 });

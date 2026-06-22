@@ -2,6 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React from "react";
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import Svg, { Circle } from "react-native-svg";
 
 import { ALL_DEFAULT_CATEGORIES } from "@/constants/categories";
 import { Budget, useFinance } from "@/context/FinanceContext";
@@ -11,22 +12,47 @@ interface BudgetCardProps {
   budget: Budget;
 }
 
+function CircularProgress({ pct, color, size = 52 }: { pct: number; color: string; size?: number }) {
+  const stroke = 5;
+  const r = (size - stroke) / 2;
+  const circ = 2 * Math.PI * r;
+  const fill = Math.min(pct, 1) * circ;
+
+  return (
+    <View style={{ width: size, height: size }}>
+      <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+        <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#F0ECFE" strokeWidth={stroke} />
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeDasharray={`${fill} ${circ - fill}`}
+          strokeDashoffset={circ * 0.25}
+          strokeLinecap="round"
+        />
+      </Svg>
+      <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
+        <Text style={{ fontSize: 11, fontFamily: "Inter_700Bold", color }}>{Math.round(pct * 100)}%</Text>
+      </View>
+    </View>
+  );
+}
+
 export function BudgetCard({ budget }: BudgetCardProps) {
   const colors = useColors();
   const { formatAmount, getBudgetSpent, categories, deleteBudget } = useFinance();
 
-  const cat = [...categories, ...ALL_DEFAULT_CATEGORIES].find(
-    (c) => c.name === budget.categoryName
-  );
+  const cat = [...categories, ...ALL_DEFAULT_CATEGORIES].find((c) => c.name === budget.categoryName);
   const iconName = cat?.icon ?? "circle";
-  const iconColor = cat?.color ?? "#8D96A0";
+  const iconColor = cat?.color ?? "#7C3AED";
 
   const spent = getBudgetSpent(budget);
   const pct = Math.min(spent / budget.amount, 1);
   const remaining = budget.amount - spent;
-
-  const barColor =
-    pct >= 1 ? colors.expense : pct >= 0.75 ? "#F7DC6F" : colors.income;
+  const barColor = pct >= 1 ? colors.expense : pct >= 0.75 ? "#F59E0B" : iconColor;
 
   const handleLongPress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -38,119 +64,51 @@ export function BudgetCard({ budget }: BudgetCardProps) {
 
   return (
     <TouchableOpacity
-      style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
+      style={[styles.card, { backgroundColor: colors.card }]}
       onLongPress={handleLongPress}
       activeOpacity={0.85}
     >
-      <View style={styles.header}>
-        <View style={styles.left}>
-          <View style={[styles.iconWrap, { backgroundColor: iconColor + "22" }]}>
-            <Feather name={iconName as any} size={18} color={iconColor} />
-          </View>
-          <View>
-            <Text style={[styles.name, { color: colors.foreground }]}>{budget.categoryName}</Text>
-            <Text style={[styles.period, { color: colors.mutedForeground }]}>
-              {budget.period === "monthly" ? "Monthly" : "Weekly"} budget
-            </Text>
-          </View>
-        </View>
-        <View style={styles.amounts}>
-          <Text style={[styles.spent, { color: pct >= 1 ? colors.expense : colors.foreground }]}>
-            {formatAmount(spent)}
-          </Text>
-          <Text style={[styles.total, { color: colors.mutedForeground }]}>
-            of {formatAmount(budget.amount)}
-          </Text>
-        </View>
+      <View style={[styles.iconWrap, { backgroundColor: iconColor + "18" }]}>
+        <Feather name={iconName as any} size={18} color={iconColor} />
       </View>
-
-      <View style={[styles.track, { backgroundColor: colors.muted }]}>
-        <View style={[styles.fill, { width: `${pct * 100}%`, backgroundColor: barColor }]} />
-      </View>
-
-      <View style={styles.footer}>
-        <Text style={[styles.pctText, { color: colors.mutedForeground }]}>
-          {Math.round(pct * 100)}% used
+      <View style={styles.info}>
+        <Text style={[styles.name, { color: colors.foreground }]}>{budget.categoryName}</Text>
+        <Text style={[styles.sub, { color: colors.mutedForeground }]}>
+          {formatAmount(spent)} of {formatAmount(budget.amount)}
         </Text>
-        {remaining >= 0 ? (
-          <Text style={[styles.remaining, { color: colors.mutedForeground }]}>
-            {formatAmount(remaining)} left
-          </Text>
-        ) : (
-          <Text style={[styles.remaining, { color: colors.expense }]}>
-            {formatAmount(-remaining)} over
-          </Text>
-        )}
+        <View style={[styles.track, { backgroundColor: colors.secondary }]}>
+          <View style={[styles.fill, { width: `${pct * 100}%`, backgroundColor: barColor }]} />
+        </View>
       </View>
+      <CircularProgress pct={pct} color={barColor} />
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
+    flexDirection: "row",
+    alignItems: "center",
     borderRadius: 16,
     padding: 16,
-    borderWidth: 1,
-    gap: 12,
     marginBottom: 10,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  left: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
+    gap: 12,
+    shadowColor: "#7C3AED",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
   },
   iconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
   },
-  name: {
-    fontSize: 15,
-    fontFamily: "Inter_600SemiBold",
-  },
-  period: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-    marginTop: 2,
-  },
-  amounts: {
-    alignItems: "flex-end",
-  },
-  spent: {
-    fontSize: 16,
-    fontFamily: "Inter_700Bold",
-  },
-  total: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-    marginTop: 1,
-  },
-  track: {
-    height: 6,
-    borderRadius: 3,
-    overflow: "hidden",
-  },
-  fill: {
-    height: 6,
-    borderRadius: 3,
-  },
-  footer: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  pctText: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-  },
-  remaining: {
-    fontSize: 12,
-    fontFamily: "Inter_500Medium",
-  },
+  info: { flex: 1, gap: 4 },
+  name: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  sub: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  track: { height: 5, borderRadius: 3, overflow: "hidden", marginTop: 2 },
+  fill: { height: 5, borderRadius: 3 },
 });
