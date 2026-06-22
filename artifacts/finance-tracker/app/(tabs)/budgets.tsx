@@ -1,161 +1,396 @@
 import { Feather } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { router } from "expo-router";
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
+  Modal,
   Platform,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { BudgetCard } from "@/components/BudgetCard";
-import { EmptyState } from "@/components/EmptyState";
 import { useFinance } from "@/context/FinanceContext";
 import { useColors } from "@/hooks/useColors";
 
-export default function PlanScreen() {
+const MONTHS = [
+  "January","February","March","April","May","June",
+  "July","August","September","October","November","December",
+];
+
+export default function BudgetsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { budgets, formatAmount, getBudgetSpent } = useFinance();
+  const { budgets, categories, formatAmount, getBudgetSpent, addBudget, updateBudget, deleteBudget, getMonthTransactions } = useFinance();
 
-  const totalBudgeted = useMemo(() => budgets.reduce((s, b) => s + b.amount, 0), [budgets]);
-  const totalSpent = useMemo(() => budgets.reduce((s, b) => s + getBudgetSpent(b), 0), [budgets, getBudgetSpent]);
-  const pctUsed = totalBudgeted > 0 ? Math.min(totalSpent / totalBudgeted, 1) : 0;
-  const overBudget = useMemo(() => budgets.filter((b) => getBudgetSpent(b) >= b.amount).length, [budgets, getBudgetSpent]);
+  const now = new Date();
+  const [selectedMonth, setSelectedMonth] = useState(now.getMonth());
+  const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+  const [showSetBudget, setShowSetBudget] = useState(false);
+  const [editingBudget, setEditingBudget] = useState<string | null>(null);
+  const [budgetCategory, setBudgetCategory] = useState("");
+  const [budgetAmount, setBudgetAmount] = useState("");
+
+  function prevMonth() {
+    if (selectedMonth === 0) { setSelectedMonth(11); setSelectedYear(y => y - 1); }
+    else setSelectedMonth(m => m - 1);
+  }
+  function nextMonth() {
+    if (selectedMonth === 11) { setSelectedMonth(0); setSelectedYear(y => y + 1); }
+    else setSelectedMonth(m => m + 1);
+  }
+
+  const monthBudgets = useMemo(
+    () => budgets.filter((b) => b.month === selectedMonth + 1 && b.year === selectedYear),
+    [budgets, selectedMonth, selectedYear]
+  );
+
+  const budgetedCategoryNames = new Set(monthBudgets.map((b) => b.categoryName));
+  const expenseCategories = categories.filter((c) => c.type === "expense");
+  const notBudgetedCats = expenseCategories.filter((c) => !budgetedCategoryNames.has(c.name));
+
+  const totalBudget = monthBudgets.reduce((s, b) => s + b.amount, 0);
+  const totalSpent = monthBudgets.reduce((s, b) => s + getBudgetSpent(b), 0);
+
+  async function handleSaveBudget() {
+    const amt = parseFloat(budgetAmount);
+    if (!budgetCategory || !amt || amt <= 0) return;
+    if (editingBudget) {
+      await updateBudget(editingBudget, { amount: amt });
+    } else {
+      await addBudget({
+        categoryName: budgetCategory,
+        amount: amt,
+        period: "monthly",
+        month: selectedMonth + 1,
+        year: selectedYear,
+      });
+    }
+    setShowSetBudget(false);
+    setBudgetCategory("");
+    setBudgetAmount("");
+    setEditingBudget(null);
+  }
+
+  async function copyFromPastMonth() {
+    const prevM = selectedMonth === 0 ? 12 : selectedMonth;
+    const prevY = selectedMonth === 0 ? selectedYear - 1 : selectedYear;
+    const prevBudgets = budgets.filter((b) => b.month === prevM && b.year === prevY);
+    for (const b of prevBudgets) {
+      if (!budgetedCategoryNames.has(b.categoryName)) {
+        await addBudget({
+          categoryName: b.categoryName,
+          amount: b.amount,
+          period: "monthly",
+          month: selectedMonth + 1,
+          year: selectedYear,
+        });
+      }
+    }
+  }
 
   const topPad = Platform.OS === "web" ? 24 : insets.top;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      {/* Header */}
+      <View style={[styles.topBar, { paddingTop: topPad + 8, backgroundColor: colors.background }]}>
+        <Text style={[styles.screenTitle, { color: colors.foreground }]}>Budgets</Text>
+        <TouchableOpacity
+          onPress={copyFromPastMonth}
+          style={[styles.copyBtn, { borderColor: colors.border, backgroundColor: colors.card }]}
+        >
+          <Feather name="copy" size={14} color={colors.primary} />
+          <Text style={[styles.copyBtnText, { color: colors.primary }]}>Copy past month</Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Month Navigator */}
+      <View style={[styles.monthNav, { backgroundColor: colors.background }]}>
+        <TouchableOpacity onPress={prevMonth} hitSlop={12} style={styles.monthArrow}>
+          <Feather name="chevron-left" size={20} color={colors.foreground} />
+        </TouchableOpacity>
+        <Text style={[styles.monthText, { color: colors.foreground }]}>
+          {MONTHS[selectedMonth]} {selectedYear}
+        </Text>
+        <TouchableOpacity onPress={nextMonth} hitSlop={12} style={styles.monthArrow}>
+          <Feather name="chevron-right" size={20} color={colors.foreground} />
+        </TouchableOpacity>
+      </View>
+
+      {/* Total header */}
+      <View style={[styles.totalRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <View style={styles.totalItem}>
+          <Text style={[styles.totalLabel, { color: colors.mutedForeground }]}>TOTAL BUDGET</Text>
+          <Text style={[styles.totalAmount, { color: colors.foreground }]}>{formatAmount(totalBudget)}</Text>
+        </View>
+        <View style={[styles.totalDivider, { backgroundColor: colors.border }]} />
+        <View style={styles.totalItem}>
+          <Text style={[styles.totalLabel, { color: colors.mutedForeground }]}>TOTAL SPENT</Text>
+          <Text style={[styles.totalAmount, { color: colors.expense }]}>{formatAmount(totalSpent)}</Text>
+        </View>
+      </View>
+
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingTop: topPad + 16, paddingBottom: insets.bottom + 40 }]}
         showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 100 }]}
       >
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <Text style={[styles.title, { color: colors.foreground }]}>My Plan</Text>
-          <TouchableOpacity
-            style={[styles.addBtn, { backgroundColor: colors.primary }]}
-            onPress={() => router.push("/add-budget")}
-            activeOpacity={0.85}
-          >
-            <Feather name="plus" size={18} color="#FFF" />
-          </TouchableOpacity>
-        </View>
+        {/* Budgeted categories */}
+        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+          Budgeted categories: {MONTHS[selectedMonth]}
+        </Text>
 
-        {/* Overview gradient card */}
-        {budgets.length > 0 ? (
-          <LinearGradient
-            colors={[colors.gradientStart, colors.gradientEnd]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.overviewCard}
-          >
-            <Text style={styles.overviewLabel}>Budget Overview</Text>
-            <Text style={styles.overviewAmount}>{formatAmount(totalSpent)}</Text>
-            <Text style={styles.overviewSub}>of {formatAmount(totalBudgeted)} budgeted</Text>
-
-            {/* Progress bar */}
-            <View style={styles.progressTrack}>
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    width: `${pctUsed * 100}%`,
-                    backgroundColor: pctUsed >= 1 ? "#F43F5E" : pctUsed >= 0.75 ? "#F59E0B" : "#A7F3D0",
-                  },
-                ]}
-              />
-            </View>
-            <View style={styles.progressLabels}>
-              <Text style={styles.progressLeft}>{formatAmount(Math.max(totalBudgeted - totalSpent, 0))} left</Text>
-              <Text style={styles.progressPct}>{Math.round(pctUsed * 100)}% used</Text>
-            </View>
-
-            {/* Stats row */}
-            <View style={styles.statsRow}>
-              <View style={styles.stat}>
-                <Text style={styles.statVal}>{budgets.length}</Text>
-                <Text style={styles.statLabel}>Budgets</Text>
-              </View>
-              <View style={styles.statDivider} />
-              <View style={styles.stat}>
-                <Text style={styles.statVal}>{budgets.length - overBudget}</Text>
-                <Text style={styles.statLabel}>On Track</Text>
-              </View>
-              <View style={styles.statDivider} />
-              <View style={styles.stat}>
-                <Text style={[styles.statVal, overBudget > 0 && { color: "#FCA5A5" }]}>{overBudget}</Text>
-                <Text style={styles.statLabel}>Over Budget</Text>
-              </View>
-            </View>
-          </LinearGradient>
-        ) : null}
-
-        {/* Budgets section */}
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Budgets</Text>
-          <TouchableOpacity onPress={() => router.push("/add-budget")}>
-            <Text style={[styles.viewAll, { color: colors.primary }]}>View All</Text>
-          </TouchableOpacity>
-        </View>
-
-        {budgets.length === 0 ? (
-          <EmptyState
-            icon="target"
-            title="No budgets yet"
-            description="Set spending limits for your categories to stay on track"
-            actionLabel="Create Budget"
-            onAction={() => router.push("/add-budget")}
-          />
+        {monthBudgets.length === 0 ? (
+          <View style={[styles.emptyBudget, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+              No budgets set for this month
+            </Text>
+          </View>
         ) : (
-          budgets.map((b) => <BudgetCard key={b.id} budget={b} />)
+          monthBudgets.map((budget) => {
+            const spent = getBudgetSpent(budget);
+            const pct = budget.amount > 0 ? Math.min(spent / budget.amount, 1) : 0;
+            const catDef = categories.find((c) => c.name === budget.categoryName);
+            const over = spent >= budget.amount;
+            return (
+              <View key={budget.id} style={[styles.budgetCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <View style={styles.budgetTop}>
+                  <View style={[styles.budgetIcon, { backgroundColor: (catDef?.color ?? "#9CA3AF") + "22" }]}>
+                    <Feather name={(catDef?.icon ?? "circle") as any} size={18} color={catDef?.color ?? "#9CA3AF"} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.budgetCat, { color: colors.foreground }]}>{budget.categoryName}</Text>
+                    <Text style={[styles.budgetAmounts, { color: colors.mutedForeground }]}>
+                      {formatAmount(spent)} / {formatAmount(budget.amount)}
+                    </Text>
+                  </View>
+                  <View style={styles.budgetActions}>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setEditingBudget(budget.id);
+                        setBudgetCategory(budget.categoryName);
+                        setBudgetAmount(String(budget.amount));
+                        setShowSetBudget(true);
+                      }}
+                      hitSlop={8}
+                    >
+                      <Feather name="edit-2" size={14} color={colors.primary} />
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={() => deleteBudget(budget.id)} hitSlop={8}>
+                      <Feather name="trash-2" size={14} color={colors.expense} />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+                <View style={[styles.barTrack, { backgroundColor: colors.border }]}>
+                  <View
+                    style={[
+                      styles.barFill,
+                      {
+                        width: `${pct * 100}%`,
+                        backgroundColor: over ? colors.expense : pct > 0.8 ? "#F59E0B" : colors.primary,
+                      },
+                    ]}
+                  />
+                </View>
+                <Text style={[styles.budgetPct, { color: over ? colors.expense : colors.mutedForeground }]}>
+                  {Math.round(pct * 100)}% used{over ? " · Over budget!" : ""}
+                </Text>
+              </View>
+            );
+          })
         )}
+
+        {/* Not budgeted */}
+        {notBudgetedCats.length > 0 ? (
+          <>
+            <Text style={[styles.sectionTitle, { color: colors.foreground, marginTop: 8 }]}>
+              Not budgeted this month
+            </Text>
+            {notBudgetedCats.map((cat) => {
+              const monthTxs = getMonthTransactions(selectedYear, selectedMonth + 1);
+              const spent = monthTxs
+                .filter((t) => t.type === "expense" && t.category === cat.name)
+                .reduce((s, t) => s + t.amount, 0);
+              return (
+                <View key={cat.id} style={[styles.notBudgetedRow, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <View style={[styles.budgetIcon, { backgroundColor: cat.color + "22" }]}>
+                    <Feather name={cat.icon as any} size={18} color={cat.color} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.budgetCat, { color: colors.foreground }]}>{cat.name}</Text>
+                    {spent > 0 && (
+                      <Text style={[styles.budgetAmounts, { color: colors.expense }]}>
+                        Spent: {formatAmount(spent)}
+                      </Text>
+                    )}
+                  </View>
+                  <TouchableOpacity
+                    style={[styles.setBudgetBtn, { borderColor: colors.primary }]}
+                    onPress={() => {
+                      setBudgetCategory(cat.name);
+                      setBudgetAmount("");
+                      setEditingBudget(null);
+                      setShowSetBudget(true);
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.setBudgetText, { color: colors.primary }]}>SET BUDGET</Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
+          </>
+        ) : null}
       </ScrollView>
+
+      {/* Set Budget Modal */}
+      <Modal visible={showSetBudget} transparent animationType="fade" onRequestClose={() => setShowSetBudget(false)}>
+        <View style={styles.overlay}>
+          <View style={[styles.budgetModal, { backgroundColor: colors.card }]}>
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>
+              {editingBudget ? "Edit Budget" : "Set Budget"}
+            </Text>
+            <Text style={[styles.modalCat, { color: colors.primary }]}>{budgetCategory}</Text>
+            <Text style={[styles.inputLabel, { color: colors.mutedForeground }]}>Budget Amount</Text>
+            <TextInput
+              style={[styles.amtInput, { backgroundColor: colors.muted, color: colors.foreground, borderColor: colors.border }]}
+              value={budgetAmount}
+              onChangeText={setBudgetAmount}
+              keyboardType="decimal-pad"
+              placeholder="0.00"
+              placeholderTextColor={colors.mutedForeground}
+              autoFocus
+            />
+            <View style={styles.modalBtns}>
+              <TouchableOpacity
+                style={[styles.modalCancelBtn, { borderColor: colors.border }]}
+                onPress={() => { setShowSetBudget(false); setBudgetCategory(""); setBudgetAmount(""); setEditingBudget(null); }}
+              >
+                <Text style={[styles.modalCancelText, { color: colors.foreground }]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalSaveBtn, { backgroundColor: colors.primary }]}
+                onPress={handleSaveBudget}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.modalSaveText}>Save</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingHorizontal: 16, gap: 14 },
-  headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  title: { fontSize: 26, fontFamily: "Inter_700Bold" },
-  addBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 20,
+    paddingBottom: 8,
+  },
+  screenTitle: { fontSize: 24, fontFamily: "Inter_700Bold" },
+  copyBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  copyBtnText: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  monthNav: {
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#7C3AED",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
+    paddingVertical: 8,
+    gap: 16,
   },
-  overviewCard: {
-    borderRadius: 20,
+  monthArrow: { padding: 4 },
+  monthText: { fontSize: 16, fontFamily: "Inter_600SemiBold", minWidth: 140, textAlign: "center" },
+  totalRow: {
+    flexDirection: "row",
+    marginHorizontal: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: "hidden",
+    marginBottom: 12,
+  },
+  totalItem: { flex: 1, alignItems: "center", paddingVertical: 14, gap: 4 },
+  totalDivider: { width: 1, marginVertical: 10 },
+  totalLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", letterSpacing: 0.5 },
+  totalAmount: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  content: { paddingHorizontal: 16, gap: 8 },
+  sectionTitle: { fontSize: 14, fontFamily: "Inter_700Bold", marginTop: 4, marginBottom: 4 },
+  emptyBudget: {
     padding: 20,
-    gap: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
   },
-  overviewLabel: { color: "rgba(255,255,255,0.7)", fontSize: 13, fontFamily: "Inter_400Regular" },
-  overviewAmount: { color: "#FFF", fontSize: 32, fontFamily: "Inter_700Bold" },
-  overviewSub: { color: "rgba(255,255,255,0.7)", fontSize: 13, fontFamily: "Inter_400Regular", marginBottom: 8 },
-  progressTrack: { height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.2)", overflow: "hidden" },
-  progressFill: { height: 6, borderRadius: 3 },
-  progressLabels: { flexDirection: "row", justifyContent: "space-between" },
-  progressLeft: { color: "rgba(255,255,255,0.8)", fontSize: 12, fontFamily: "Inter_500Medium" },
-  progressPct: { color: "rgba(255,255,255,0.8)", fontSize: 12, fontFamily: "Inter_500Medium" },
-  statsRow: { flexDirection: "row", marginTop: 8, backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 12, padding: 12 },
-  stat: { flex: 1, alignItems: "center", gap: 2 },
-  statVal: { color: "#FFF", fontSize: 18, fontFamily: "Inter_700Bold" },
-  statLabel: { color: "rgba(255,255,255,0.7)", fontSize: 11, fontFamily: "Inter_400Regular" },
-  statDivider: { width: 1, backgroundColor: "rgba(255,255,255,0.2)", marginVertical: 4 },
-  sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  sectionTitle: { fontSize: 17, fontFamily: "Inter_700Bold" },
-  viewAll: { fontSize: 13, fontFamily: "Inter_500Medium" },
+  emptyText: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  budgetCard: {
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 10,
+  },
+  budgetTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  budgetIcon: { width: 38, height: 38, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  budgetCat: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  budgetAmounts: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  budgetActions: { flexDirection: "row", gap: 14 },
+  barTrack: { height: 8, borderRadius: 4, overflow: "hidden" },
+  barFill: { height: 8, borderRadius: 4 },
+  budgetPct: { fontSize: 11, fontFamily: "Inter_500Medium" },
+  notBudgetedRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 12,
+  },
+  setBudgetBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1.5,
+  },
+  setBudgetText: { fontSize: 11, fontFamily: "Inter_700Bold", letterSpacing: 0.5 },
+  overlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.45)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  budgetModal: {
+    width: "100%",
+    borderRadius: 20,
+    padding: 24,
+    gap: 12,
+  },
+  modalTitle: { fontSize: 18, fontFamily: "Inter_700Bold" },
+  modalCat: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  inputLabel: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  amtInput: {
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    fontSize: 24,
+    fontFamily: "Inter_700Bold",
+    textAlign: "center",
+  },
+  modalBtns: { flexDirection: "row", gap: 10, marginTop: 4 },
+  modalCancelBtn: { flex: 1, padding: 13, borderRadius: 12, borderWidth: 1.5, alignItems: "center" },
+  modalCancelText: { fontSize: 15, fontFamily: "Inter_600SemiBold" },
+  modalSaveBtn: { flex: 1, padding: 13, borderRadius: 12, alignItems: "center" },
+  modalSaveText: { fontSize: 15, fontFamily: "Inter_700Bold", color: "#FFF" },
 });

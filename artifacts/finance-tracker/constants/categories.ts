@@ -8,44 +8,43 @@ export interface CategoryDef {
 }
 
 export const DEFAULT_EXPENSE_CATEGORIES: CategoryDef[] = [
-  { id: "food", name: "Food & Dining", type: "expense", icon: "coffee", color: "#FF6B6B", isDefault: true },
-  { id: "transport", name: "Transport", type: "expense", icon: "truck", color: "#4ECDC4", isDefault: true },
-  { id: "rent", name: "Rent", type: "expense", icon: "home", color: "#45B7D1", isDefault: true },
-  { id: "utilities", name: "Utilities", type: "expense", icon: "zap", color: "#96CEB4", isDefault: true },
-  { id: "groceries", name: "Groceries", type: "expense", icon: "shopping-bag", color: "#FFEAA7", isDefault: true },
-  { id: "healthcare", name: "Healthcare", type: "expense", icon: "heart", color: "#DDA0DD", isDefault: true },
-  { id: "shopping", name: "Shopping", type: "expense", icon: "shopping-cart", color: "#98D8C8", isDefault: true },
-  { id: "entertainment", name: "Entertainment", type: "expense", icon: "music", color: "#F7DC6F", isDefault: true },
-  { id: "travel", name: "Travel", type: "expense", icon: "map", color: "#82E0AA", isDefault: true },
-  { id: "education", name: "Education", type: "expense", icon: "book", color: "#AED6F1", isDefault: true },
-  { id: "insurance", name: "Insurance", type: "expense", icon: "shield", color: "#F0B27A", isDefault: true },
-  { id: "investments", name: "Investments", type: "expense", icon: "trending-up", color: "#76D7C4", isDefault: true },
-  { id: "misc_expense", name: "Miscellaneous", type: "expense", icon: "more-horizontal", color: "#BDC3C7", isDefault: true },
+  { id: "baby", name: "Baby", type: "expense", icon: "heart", color: "#FF9EBC", isDefault: true },
+  { id: "beauty", name: "Beauty", type: "expense", icon: "star", color: "#E91E8C", isDefault: true },
+  { id: "bills", name: "Bills", type: "expense", icon: "file-text", color: "#FF6B35", isDefault: true },
+  { id: "car", name: "Car", type: "expense", icon: "truck", color: "#4ECDC4", isDefault: true },
+  { id: "clothing", name: "Clothing", type: "expense", icon: "tag", color: "#A78BFA", isDefault: true },
+  { id: "education", name: "Education", type: "expense", icon: "book", color: "#3B82F6", isDefault: true },
+  { id: "electronics", name: "Electronics", type: "expense", icon: "smartphone", color: "#6366F1", isDefault: true },
+  { id: "entertainment", name: "Entertainment", type: "expense", icon: "music", color: "#F59E0B", isDefault: true },
+  { id: "food", name: "Food", type: "expense", icon: "coffee", color: "#EF4444", isDefault: true },
+  { id: "health", name: "Health", type: "expense", icon: "activity", color: "#10B981", isDefault: true },
+  { id: "home", name: "Home", type: "expense", icon: "home", color: "#8B5CF6", isDefault: true },
+  { id: "insurance", name: "Insurance", type: "expense", icon: "shield", color: "#06B6D4", isDefault: true },
+  { id: "shopping", name: "Shopping", type: "expense", icon: "shopping-bag", color: "#F97316", isDefault: true },
+  { id: "social", name: "Social", type: "expense", icon: "users", color: "#EC4899", isDefault: true },
+  { id: "sport", name: "Sport", type: "expense", icon: "zap", color: "#84CC16", isDefault: true },
+  { id: "tax", name: "Tax", type: "expense", icon: "percent", color: "#64748B", isDefault: true },
+  { id: "telephone", name: "Telephone", type: "expense", icon: "phone", color: "#0EA5E9", isDefault: true },
+  { id: "transportation", name: "Transportation", type: "expense", icon: "map-pin", color: "#F59E0B", isDefault: true },
+  { id: "misc_expense", name: "Others", type: "expense", icon: "more-horizontal", color: "#9CA3AF", isDefault: true },
 ];
 
 export const DEFAULT_INCOME_CATEGORIES: CategoryDef[] = [
-  { id: "salary", name: "Salary", type: "income", icon: "briefcase", color: "#00C896", isDefault: true },
-  { id: "freelance", name: "Freelance", type: "income", icon: "code", color: "#00B8A9", isDefault: true },
-  { id: "business", name: "Business", type: "income", icon: "bar-chart-2", color: "#0096C7", isDefault: true },
-  { id: "interest", name: "Interest", type: "income", icon: "percent", color: "#0077B6", isDefault: true },
-  { id: "dividends", name: "Dividends", type: "income", icon: "dollar-sign", color: "#48CAE4", isDefault: true },
-  { id: "rental", name: "Rental Income", type: "income", icon: "home", color: "#90E0EF", isDefault: true },
-  { id: "other_income", name: "Other Income", type: "income", icon: "plus-circle", color: "#ADE8F4", isDefault: true },
+  { id: "awards", name: "Awards", type: "income", icon: "award", color: "#F59E0B", isDefault: true },
+  { id: "coupons", name: "Coupons", type: "income", icon: "scissors", color: "#EC4899", isDefault: true },
+  { id: "grants", name: "Grants", type: "income", icon: "gift", color: "#8B5CF6", isDefault: true },
+  { id: "lottery", name: "Lottery", type: "income", icon: "star", color: "#F97316", isDefault: true },
+  { id: "refunds", name: "Refunds", type: "income", icon: "rotate-ccw", color: "#06B6D4", isDefault: true },
+  { id: "rental", name: "Rental", type: "income", icon: "home", color: "#10B981", isDefault: true },
+  { id: "salary", name: "Salary", type: "income", icon: "briefcase", color: "#2D6A4F", isDefault: true },
+  { id: "sale", name: "Sale", type: "income", icon: "shopping-cart", color: "#3B82F6", isDefault: true },
+  { id: "other_income", name: "Others", type: "income", icon: "plus-circle", color: "#9CA3AF", isDefault: true },
 ];
 
 export const ALL_DEFAULT_CATEGORIES: CategoryDef[] = [
   ...DEFAULT_INCOME_CATEGORIES,
   ...DEFAULT_EXPENSE_CATEGORIES,
 ];
-
-export const PAYMENT_METHODS = [
-  { key: "cash", label: "Cash", icon: "dollar-sign" },
-  { key: "credit_card", label: "Credit Card", icon: "credit-card" },
-  { key: "debit_card", label: "Debit Card", icon: "credit-card" },
-  { key: "upi", label: "UPI", icon: "smartphone" },
-  { key: "bank_transfer", label: "Bank Transfer", icon: "repeat" },
-  { key: "wallet", label: "Wallet", icon: "pocket" },
-] as const;
 
 export const CURRENCIES = [
   { code: "USD", symbol: "$", name: "US Dollar" },
@@ -58,4 +57,9 @@ export const CURRENCIES = [
   { code: "CHF", symbol: "Fr", name: "Swiss Franc" },
   { code: "CNY", symbol: "¥", name: "Chinese Yuan" },
   { code: "BRL", symbol: "R$", name: "Brazilian Real" },
+  { code: "KRW", symbol: "₩", name: "South Korean Won" },
+  { code: "MXN", symbol: "MX$", name: "Mexican Peso" },
+  { code: "SGD", symbol: "S$", name: "Singapore Dollar" },
+  { code: "HKD", symbol: "HK$", name: "Hong Kong Dollar" },
+  { code: "SEK", symbol: "kr", name: "Swedish Krona" },
 ];

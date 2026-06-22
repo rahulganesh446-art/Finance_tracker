@@ -5,8 +5,7 @@ import {
   Inter_700Bold,
   useFonts,
 } from "@expo-google-fonts/inter";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { Stack, router } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -14,16 +13,24 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { FinanceProvider } from "@/context/FinanceContext";
+import { FinanceProvider, useFinance } from "@/context/FinanceContext";
 
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
-
 function RootLayoutNav() {
+  const { isLoaded, settings } = useFinance();
+
+  useEffect(() => {
+    if (!isLoaded) return;
+    if (!settings.onboardingComplete) {
+      router.replace("/onboarding");
+    }
+  }, [isLoaded, settings.onboardingComplete]);
+
   return (
     <Stack>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="onboarding" options={{ headerShown: false }} />
       <Stack.Screen
         name="add-transaction"
         options={{
@@ -34,6 +41,14 @@ function RootLayoutNav() {
       />
       <Stack.Screen
         name="add-budget"
+        options={{
+          presentation: "modal",
+          headerShown: false,
+          animation: "slide_from_bottom",
+        }}
+      />
+      <Stack.Screen
+        name="settings-screen"
         options={{
           presentation: "modal",
           headerShown: false,
@@ -63,15 +78,13 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ErrorBoundary>
-        <QueryClientProvider client={queryClient}>
-          <FinanceProvider>
-            <GestureHandlerRootView style={{ flex: 1 }}>
-              <KeyboardProvider>
-                <RootLayoutNav />
-              </KeyboardProvider>
-            </GestureHandlerRootView>
-          </FinanceProvider>
-        </QueryClientProvider>
+        <FinanceProvider>
+          <GestureHandlerRootView style={{ flex: 1 }}>
+            <KeyboardProvider>
+              <RootLayoutNav />
+            </KeyboardProvider>
+          </GestureHandlerRootView>
+        </FinanceProvider>
       </ErrorBoundary>
     </SafeAreaProvider>
   );

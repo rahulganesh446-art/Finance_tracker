@@ -1,21 +1,12 @@
 import { Feather } from "@expo/vector-icons";
-import { router, Tabs, useSegments } from "expo-router";
+import { Tabs, router } from "expo-router";
 import React from "react";
-import {
-  Platform,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
 
-type TabRoute = {
-  key: string;
-  name: string;
-};
+type TabRoute = { key: string; name: string };
 
 function CustomTabBar({
   state,
@@ -28,11 +19,11 @@ function CustomTabBar({
   const insets = useSafeAreaInsets();
 
   const tabs = [
-    { name: "index", label: "Home", icon: "home" },
-    { name: "transactions", label: "Report", icon: "bar-chart-2" },
-    { name: "add", label: "", icon: "plus" },
-    { name: "budgets", label: "Plan", icon: "target" },
-    { name: "settings", label: "Settings", icon: "settings" },
+    { name: "index", label: "Records", icon: "list" },
+    { name: "analysis", label: "Analysis", icon: "pie-chart" },
+    { name: "budgets", label: "Budgets", icon: "grid" },
+    { name: "accounts", label: "Accounts", icon: "credit-card" },
+    { name: "categories", label: "Categories", icon: "tag" },
   ];
 
   return (
@@ -42,29 +33,13 @@ function CustomTabBar({
         {
           backgroundColor: colors.card,
           borderTopColor: colors.border,
-          paddingBottom: insets.bottom || 8,
+          paddingBottom: insets.bottom || (Platform.OS === "android" ? 8 : 4),
         },
       ]}
     >
-      {tabs.map((tab, i) => {
-        const route = state.routes.find((r: TabRoute) => r.name === tab.name);
-        const isActive = route
-          ? state.routes.indexOf(route) === state.index
-          : false;
-
-        if (tab.name === "add") {
-          return (
-            <View key="add" style={styles.fabWrapper}>
-              <TouchableOpacity
-                style={[styles.fab, { backgroundColor: colors.primary }]}
-                onPress={() => router.push("/add-transaction")}
-                activeOpacity={0.85}
-              >
-                <Feather name="plus" size={26} color="#FFF" />
-              </TouchableOpacity>
-            </View>
-          );
-        }
+      {tabs.map((tab) => {
+        const route = state.routes.find((r) => r.name === tab.name);
+        const isActive = route ? state.routes.indexOf(route) === state.index : false;
 
         return (
           <TouchableOpacity
@@ -83,16 +58,24 @@ function CustomTabBar({
             }}
             activeOpacity={0.7}
           >
-            <Feather
-              name={tab.icon as any}
-              size={20}
-              color={isActive ? colors.primary : colors.mutedForeground}
-            />
+            <View
+              style={[
+                styles.tabIconWrap,
+                isActive && { backgroundColor: colors.primary + "20" },
+              ]}
+            >
+              <Feather
+                name={tab.icon as any}
+                size={20}
+                color={isActive ? colors.primary : colors.mutedForeground}
+              />
+            </View>
             <Text
               style={[
                 styles.tabLabel,
                 { color: isActive ? colors.primary : colors.mutedForeground },
               ]}
+              numberOfLines={1}
             >
               {tab.label}
             </Text>
@@ -110,11 +93,14 @@ export default function TabLayout() {
       screenOptions={{ headerShown: false }}
     >
       <Tabs.Screen name="index" />
-      <Tabs.Screen name="transactions" />
-      <Tabs.Screen name="add" />
+      <Tabs.Screen name="analysis" />
       <Tabs.Screen name="budgets" />
-      <Tabs.Screen name="settings" />
+      <Tabs.Screen name="accounts" />
+      <Tabs.Screen name="categories" />
+      <Tabs.Screen name="transactions" options={{ href: null }} />
       <Tabs.Screen name="reports" options={{ href: null }} />
+      <Tabs.Screen name="settings" options={{ href: null }} />
+      <Tabs.Screen name="add" options={{ href: null }} />
     </Tabs>
   );
 }
@@ -123,38 +109,28 @@ const styles = StyleSheet.create({
   tabBar: {
     flexDirection: "row",
     borderTopWidth: 1,
-    paddingTop: 10,
-    shadowColor: "#7C3AED",
-    shadowOffset: { width: 0, height: -4 },
+    paddingTop: 8,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.06,
-    shadowRadius: 16,
-    elevation: 16,
+    shadowRadius: 8,
+    elevation: 8,
   },
   tabItem: {
     flex: 1,
     alignItems: "center",
-    gap: 4,
+    gap: 3,
+    paddingBottom: 4,
+  },
+  tabIconWrap: {
+    width: 36,
+    height: 28,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
   },
   tabLabel: {
-    fontSize: 10,
+    fontSize: 9,
     fontFamily: "Inter_500Medium",
-  },
-  fabWrapper: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: -24,
-  },
-  fab: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#7C3AED",
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 12,
   },
 });

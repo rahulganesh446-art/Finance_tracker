@@ -23,13 +23,9 @@ function formatDate(dateStr: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-function formatPaymentLabel(pm: string): string {
-  return pm.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
 export function TransactionItem({ transaction, onPress }: TransactionItemProps) {
   const colors = useColors();
-  const { formatAmount, deleteTransaction, categories } = useFinance();
+  const { formatAmount, deleteTransaction, categories, accounts } = useFinance();
 
   const cat = [...categories, ...ALL_DEFAULT_CATEGORIES].find(
     (c) => c.name === transaction.category
@@ -38,8 +34,10 @@ export function TransactionItem({ transaction, onPress }: TransactionItemProps) 
   const iconColor = cat?.color ?? "#8D96A0";
   const isExpense = transaction.type === "expense";
 
+  const accountName = accounts.find((a) => a.id === transaction.accountId)?.name ?? "";
+
   const handleDelete = () => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     Alert.alert("Delete Transaction", "Are you sure you want to delete this transaction?", [
       { text: "Cancel", style: "cancel" },
       { text: "Delete", style: "destructive", onPress: () => deleteTransaction(transaction.id) },
@@ -64,11 +62,13 @@ export function TransactionItem({ transaction, onPress }: TransactionItemProps) 
                 </Text>
               </View>
             ) : null}
-            <View style={[styles.tag, { backgroundColor: colors.secondary }]}>
-              <Text style={[styles.tagText, { color: colors.mutedForeground }]}>
-                {formatPaymentLabel(transaction.paymentMethod)}
-              </Text>
-            </View>
+            {accountName ? (
+              <View style={[styles.tag, { backgroundColor: colors.secondary }]}>
+                <Text style={[styles.tagText, { color: colors.mutedForeground }]}>
+                  {accountName}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </View>
         <View style={styles.right}>
@@ -98,7 +98,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     marginBottom: 10,
     overflow: "hidden",
-    shadowColor: "#7C3AED",
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 6,

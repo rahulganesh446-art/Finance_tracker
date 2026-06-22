@@ -23,9 +23,9 @@ export default function AddBudgetScreen() {
   const insets = useSafeAreaInsets();
   const { categories, budgets, addBudget, settings } = useFinance();
 
+  const now = new Date();
   const [amount, setAmount] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
-  const [period, setPeriod] = useState<"monthly" | "weekly">("monthly");
   const [showCats, setShowCats] = useState(false);
 
   const existingBudgetCats = new Set(budgets.map((b) => b.categoryName));
@@ -40,11 +40,17 @@ export default function AddBudgetScreen() {
   const handleSave = async () => {
     const num = parseFloat(amount.replace(",", "."));
     if (!num || num <= 0 || !selectedCategory) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       return;
     }
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    await addBudget({ categoryName: selectedCategory, amount: num, period });
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    await addBudget({
+      categoryName: selectedCategory,
+      amount: num,
+      period: "monthly",
+      month: now.getMonth() + 1,
+      year: now.getFullYear(),
+    });
     router.back();
   };
 
@@ -53,7 +59,6 @@ export default function AddBudgetScreen() {
       style={[styles.screen, { backgroundColor: colors.background }]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      {/* Header */}
       <View
         style={[
           styles.header,
@@ -74,10 +79,7 @@ export default function AddBudgetScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Amount */}
-        <View
-          style={[styles.amountSection, { backgroundColor: colors.card, borderColor: colors.border }]}
-        >
+        <View style={[styles.amountSection, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>Budget Amount</Text>
           <View style={styles.amountRow}>
             <Text style={[styles.currency, { color: colors.mutedForeground }]}>
@@ -95,40 +97,10 @@ export default function AddBudgetScreen() {
           </View>
         </View>
 
-        {/* Period */}
-        <View style={styles.field}>
-          <Text style={[styles.label, { color: colors.mutedForeground }]}>Period</Text>
-          <View style={[styles.periodToggle, { backgroundColor: colors.muted }]}>
-            {(["monthly", "weekly"] as const).map((p) => (
-              <TouchableOpacity
-                key={p}
-                style={[
-                  styles.periodBtn,
-                  period === p && { backgroundColor: colors.primary },
-                ]}
-                onPress={() => setPeriod(p)}
-              >
-                <Text
-                  style={[
-                    styles.periodBtnText,
-                    { color: period === p ? colors.primaryForeground : colors.mutedForeground },
-                  ]}
-                >
-                  {p === "monthly" ? "Monthly" : "Weekly"}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </View>
-
-        {/* Category */}
         <View style={styles.field}>
           <Text style={[styles.label, { color: colors.mutedForeground }]}>Category</Text>
           <TouchableOpacity
-            style={[
-              styles.selector,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
+            style={[styles.selector, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={() => setShowCats(!showCats)}
           >
             {selectedCatDef ? (
@@ -153,9 +125,7 @@ export default function AddBudgetScreen() {
           </TouchableOpacity>
 
           {showCats ? (
-            <View
-              style={[styles.catDropdown, { backgroundColor: colors.card, borderColor: colors.border }]}
-            >
+            <View style={[styles.catDropdown, { backgroundColor: colors.card, borderColor: colors.border }]}>
               {expenseCats.length === 0 ? (
                 <Text style={[styles.noMoreCats, { color: colors.mutedForeground }]}>
                   All expense categories have budgets
@@ -168,23 +138,15 @@ export default function AddBudgetScreen() {
                       style={[
                         styles.catOption,
                         {
-                          backgroundColor:
-                            selectedCategory === cat.name ? cat.color + "22" : colors.muted,
-                          borderColor:
-                            selectedCategory === cat.name ? cat.color : "transparent",
+                          backgroundColor: selectedCategory === cat.name ? cat.color + "22" : colors.muted,
+                          borderColor: selectedCategory === cat.name ? cat.color : "transparent",
                           borderWidth: 1,
                         },
                       ]}
-                      onPress={() => {
-                        setSelectedCategory(cat.name);
-                        setShowCats(false);
-                      }}
+                      onPress={() => { setSelectedCategory(cat.name); setShowCats(false); }}
                     >
                       <Feather name={cat.icon as any} size={14} color={cat.color} />
-                      <Text
-                        style={[styles.catOptionText, { color: colors.foreground }]}
-                        numberOfLines={1}
-                      >
+                      <Text style={[styles.catOptionText, { color: colors.foreground }]} numberOfLines={1}>
                         {cat.name}
                       </Text>
                     </TouchableOpacity>
@@ -195,16 +157,13 @@ export default function AddBudgetScreen() {
           ) : null}
         </View>
 
-        {/* Save Button */}
         <TouchableOpacity
           style={[styles.saveBtn, { backgroundColor: colors.primary }]}
           onPress={handleSave}
           activeOpacity={0.85}
         >
-          <Feather name="plus" size={18} color={colors.primaryForeground} />
-          <Text style={[styles.saveBtnText, { color: colors.primaryForeground }]}>
-            Create Budget
-          </Text>
+          <Feather name="plus" size={18} color="#FFF" />
+          <Text style={styles.saveBtnText}>Create Budget</Text>
         </TouchableOpacity>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -230,9 +189,6 @@ const styles = StyleSheet.create({
   amountInput: { flex: 1, fontSize: 40, fontFamily: "Inter_700Bold" },
   field: { gap: 8 },
   label: { fontSize: 12, fontFamily: "Inter_500Medium", letterSpacing: 0.3, textTransform: "uppercase" },
-  periodToggle: { flexDirection: "row", borderRadius: 12, padding: 4, gap: 4 },
-  periodBtn: { flex: 1, paddingVertical: 10, borderRadius: 9, alignItems: "center" },
-  periodBtnText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
   selector: {
     flexDirection: "row",
     alignItems: "center",
@@ -266,5 +222,5 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     marginTop: 8,
   },
-  saveBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  saveBtnText: { fontSize: 16, fontFamily: "Inter_600SemiBold", color: "#FFF" },
 });

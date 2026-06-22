@@ -78,7 +78,7 @@ export default function TransactionsScreen() {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const txDay = new Date(d.getFullYear(), d.getMonth(), d.getDate());
     const diff = today.getTime() - txDay.getTime();
-    if (diff === 0) return `Today — Total ${formatAmount(filtered.filter((t) => t.date === dateStr).reduce((s, t) => s + (t.type === "expense" ? t.amount : -t.amount), 0) < 0 ? "" : "")}`;
+    if (diff === 0) return "Today";
     if (diff === 86400000) return "Yesterday";
     return d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   }

@@ -14,46 +14,53 @@ import {
   CURRENCIES,
 } from "@/constants/categories";
 
-export type TransactionType = "income" | "expense";
-export type PaymentMethod =
-  | "cash"
-  | "credit_card"
-  | "debit_card"
-  | "upi"
-  | "bank_transfer"
-  | "wallet";
+export type TransactionType = "income" | "expense" | "transfer";
 
 export interface Transaction {
   id: string;
   amount: number;
   type: TransactionType;
   category: string;
-  subcategory?: string;
+  accountId: string;
   date: string;
   time: string;
   description: string;
-  paymentMethod: PaymentMethod;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface Account {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+  balance: number;
+  isDefault: boolean;
 }
 
 export interface Budget {
   id: string;
   categoryName: string;
   amount: number;
-  period: "monthly" | "weekly";
+  period: "monthly";
+  month: number;
+  year: number;
 }
 
 export interface UserSettings {
   currency: string;
   currencySymbol: string;
-  themeMode: "light" | "dark" | "system";
+  onboardingComplete: boolean;
+  crashReportsEnabled: boolean;
+  remindersEnabled: boolean;
+  tutorialComplete: boolean;
 }
 
 interface FinanceContextType {
   transactions: Transaction[];
   categories: CategoryDef[];
   budgets: Budget[];
+  accounts: Account[];
   settings: UserSettings;
   isLoaded: boolean;
   addTransaction: (t: Omit<Transaction, "id" | "createdAt" | "updatedAt">) => Promise<void>;
@@ -63,91 +70,59 @@ interface FinanceContextType {
   updateBudget: (id: string, b: Partial<Budget>) => Promise<void>;
   deleteBudget: (id: string) => Promise<void>;
   addCategory: (c: Omit<CategoryDef, "id" | "isDefault">) => Promise<void>;
+  updateCategory: (id: string, c: Partial<CategoryDef>) => Promise<void>;
   deleteCategory: (id: string) => Promise<void>;
+  addAccount: (a: Omit<Account, "id" | "isDefault">) => Promise<void>;
+  updateAccount: (id: string, a: Partial<Account>) => Promise<void>;
+  deleteAccount: (id: string) => Promise<void>;
   updateSettings: (s: Partial<UserSettings>) => Promise<void>;
   clearAllData: () => Promise<void>;
   formatAmount: (amount: number) => string;
   getMonthTransactions: (year: number, month: number) => Transaction[];
-  getCategoryTotal: (categoryName: string, type: TransactionType, year: number, month: number) => number;
-  getMonthlyData: (months: number) => { label: string; income: number; expense: number }[];
+  getCategoryTotal: (categoryName: string, type: "income" | "expense", year: number, month: number) => number;
   getBudgetSpent: (budget: Budget) => number;
+  getAccountBalance: (accountId: string) => number;
+  getTotalBalance: () => number;
 }
 
 const FinanceContext = createContext<FinanceContextType | null>(null);
 
-const DATA_VERSION = "v3_clean";
+const DATA_VERSION = "mymoney_v1";
 
 const KEYS = {
-  TRANSACTIONS: "@finance_transactions",
-  BUDGETS: "@finance_budgets",
-  CATEGORIES: "@finance_categories",
-  SETTINGS: "@finance_settings",
-  VERSION: "@finance_data_version",
+  TRANSACTIONS: "@mymoney_transactions",
+  BUDGETS: "@mymoney_budgets",
+  CATEGORIES: "@mymoney_categories",
+  SETTINGS: "@mymoney_settings",
+  ACCOUNTS: "@mymoney_accounts",
+  VERSION: "@mymoney_data_version",
 };
 
 function genId(): string {
   return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
 }
 
-function getSampleTransactions(): Transaction[] {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const prevM = String(now.getMonth() === 0 ? 12 : now.getMonth()).padStart(2, "0");
-  const prevY = now.getMonth() === 0 ? y - 1 : y;
+const DEFAULT_ACCOUNTS: Account[] = [
+  { id: "card", name: "Card", icon: "credit-card", color: "#2D6A4F", balance: 0, isDefault: true },
+  { id: "cash", name: "Cash", icon: "dollar-sign", color: "#F59E0B", balance: 0, isDefault: true },
+  { id: "savings", name: "Savings", icon: "archive", color: "#3B82F6", balance: 0, isDefault: true },
+];
 
-  const t = (
-    amount: number,
-    type: TransactionType,
-    category: string,
-    day: number,
-    desc: string,
-    month = m,
-    year = y
-  ): Transaction => ({
-    id: genId(),
-    amount,
-    type,
-    category,
-    date: `${year}-${month}-${String(day).padStart(2, "0")}`,
-    time: `${String(8 + Math.floor(Math.random() * 12)).padStart(2, "0")}:${String(Math.floor(Math.random() * 60)).padStart(2, "0")}`,
-    description: desc,
-    paymentMethod: "bank_transfer",
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-  });
-
-  return [
-    t(5200, "income", "Salary", 1, "Monthly salary", m, y),
-    t(800, "income", "Freelance", 10, "Web design project", m, y),
-    t(120, "expense", "Food & Dining", 2, "Dinner with friends", m, y),
-    t(45, "expense", "Transport", 3, "Monthly bus pass", m, y),
-    t(1200, "expense", "Rent", 1, "Monthly rent", m, y),
-    t(85, "expense", "Groceries", 5, "Weekly groceries", m, y),
-    t(200, "expense", "Shopping", 8, "New shoes", m, y),
-    t(60, "expense", "Entertainment", 12, "Netflix + Spotify", m, y),
-    t(150, "expense", "Healthcare", 7, "Doctor visit", m, y),
-    t(90, "expense", "Utilities", 4, "Electric & water bill", m, y),
-    t(5200, "income", "Salary", 1, "Monthly salary", prevM, prevY),
-    t(300, "income", "Freelance", 15, "Logo design", prevM, prevY),
-    t(95, "expense", "Food & Dining", 3, "Restaurants", prevM, prevY),
-    t(1200, "expense", "Rent", 1, "Monthly rent", prevM, prevY),
-    t(75, "expense", "Groceries", 6, "Weekly groceries", prevM, prevY),
-    t(350, "expense", "Travel", 20, "Weekend trip", prevM, prevY),
-    t(60, "expense", "Entertainment", 10, "Netflix + Spotify", prevM, prevY),
-    t(90, "expense", "Utilities", 5, "Electric & water bill", prevM, prevY),
-  ];
-}
+const DEFAULT_SETTINGS: UserSettings = {
+  currency: "INR",
+  currencySymbol: "₹",
+  onboardingComplete: false,
+  crashReportsEnabled: false,
+  remindersEnabled: false,
+  tutorialComplete: false,
+};
 
 export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<CategoryDef[]>(ALL_DEFAULT_CATEGORIES);
   const [budgets, setBudgets] = useState<Budget[]>([]);
-  const [settings, setSettings] = useState<UserSettings>({
-    currency: "INR",
-    currencySymbol: "₹",
-    themeMode: "system",
-  });
+  const [accounts, setAccounts] = useState<Account[]>(DEFAULT_ACCOUNTS);
+  const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
@@ -160,24 +135,27 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
             KEYS.BUDGETS,
             KEYS.CATEGORIES,
             KEYS.SETTINGS,
+            KEYS.ACCOUNTS,
           ]);
           await AsyncStorage.setItem(KEYS.VERSION, DATA_VERSION);
           setIsLoaded(true);
           return;
         }
 
-        const [txRaw, budRaw, catRaw, setRaw] = await Promise.all([
+        const [txRaw, budRaw, catRaw, setRaw, accRaw] = await Promise.all([
           AsyncStorage.getItem(KEYS.TRANSACTIONS),
           AsyncStorage.getItem(KEYS.BUDGETS),
           AsyncStorage.getItem(KEYS.CATEGORIES),
           AsyncStorage.getItem(KEYS.SETTINGS),
+          AsyncStorage.getItem(KEYS.ACCOUNTS),
         ]);
 
         if (txRaw) setTransactions(JSON.parse(txRaw));
         if (budRaw) setBudgets(JSON.parse(budRaw));
         if (catRaw) setCategories(JSON.parse(catRaw));
-        if (setRaw) setSettings(JSON.parse(setRaw));
-      } catch (e) {
+        if (setRaw) setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(setRaw) });
+        if (accRaw) setAccounts(JSON.parse(accRaw));
+      } catch (_e) {
         // ignore
       }
       setIsLoaded(true);
@@ -197,6 +175,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const saveCategories = useCallback(async (data: CategoryDef[]) => {
     setCategories(data);
     await AsyncStorage.setItem(KEYS.CATEGORIES, JSON.stringify(data));
+  }, []);
+
+  const saveAccounts = useCallback(async (data: Account[]) => {
+    setAccounts(data);
+    await AsyncStorage.setItem(KEYS.ACCOUNTS, JSON.stringify(data));
   }, []);
 
   const addTransaction = useCallback(
@@ -255,11 +238,40 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [categories, saveCategories]
   );
 
+  const updateCategory = useCallback(
+    async (id: string, c: Partial<CategoryDef>) => {
+      await saveCategories(categories.map((cat) => (cat.id === id ? { ...cat, ...c } : cat)));
+    },
+    [categories, saveCategories]
+  );
+
   const deleteCategory = useCallback(
     async (id: string) => {
       await saveCategories(categories.filter((c) => c.id !== id));
     },
     [categories, saveCategories]
+  );
+
+  const addAccount = useCallback(
+    async (a: Omit<Account, "id" | "isDefault">) => {
+      const newA: Account = { ...a, id: genId(), isDefault: false };
+      await saveAccounts([...accounts, newA]);
+    },
+    [accounts, saveAccounts]
+  );
+
+  const updateAccount = useCallback(
+    async (id: string, a: Partial<Account>) => {
+      await saveAccounts(accounts.map((acc) => (acc.id === id ? { ...acc, ...a } : acc)));
+    },
+    [accounts, saveAccounts]
+  );
+
+  const deleteAccount = useCallback(
+    async (id: string) => {
+      await saveAccounts(accounts.filter((a) => a.id !== id));
+    },
+    [accounts, saveAccounts]
   );
 
   const updateSettings = useCallback(
@@ -288,7 +300,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const getCategoryTotal = useCallback(
-    (categoryName: string, type: TransactionType, year: number, month: number) => {
+    (categoryName: string, type: "income" | "expense", year: number, month: number) => {
       return getMonthTransactions(year, month)
         .filter((tx) => tx.type === type && tx.category === categoryName)
         .reduce((sum, tx) => sum + tx.amount, 0);
@@ -296,27 +308,30 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [getMonthTransactions]
   );
 
-  const getMonthlyData = useCallback(
-    (months: number) => {
-      const result: { label: string; income: number; expense: number }[] = [];
-      const now = new Date();
-      for (let i = months - 1; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        const y = d.getFullYear();
-        const mo = d.getMonth() + 1;
-        const txs = getMonthTransactions(y, mo);
-        const income = txs.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
-        const expense = txs.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
-        result.push({
-          label: d.toLocaleString("en-US", { month: "short" }),
-          income,
-          expense,
-        });
-      }
-      return result;
+  const getBudgetSpent = useCallback(
+    (budget: Budget) => {
+      return getMonthTransactions(budget.year, budget.month)
+        .filter((tx) => tx.type === "expense" && tx.category === budget.categoryName)
+        .reduce((sum, tx) => sum + tx.amount, 0);
     },
     [getMonthTransactions]
   );
+
+  const getAccountBalance = useCallback(
+    (accountId: string) => {
+      const account = accounts.find((a) => a.id === accountId);
+      const initialBalance = account?.balance ?? 0;
+      const txBalance = transactions
+        .filter((tx) => tx.accountId === accountId && tx.type !== "transfer")
+        .reduce((sum, tx) => sum + (tx.type === "income" ? tx.amount : -tx.amount), 0);
+      return initialBalance + txBalance;
+    },
+    [accounts, transactions]
+  );
+
+  const getTotalBalance = useCallback(() => {
+    return accounts.reduce((sum, acc) => sum + getAccountBalance(acc.id), 0);
+  }, [accounts, getAccountBalance]);
 
   const clearAllData = useCallback(async () => {
     await AsyncStorage.multiRemove([
@@ -324,43 +339,22 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       KEYS.BUDGETS,
       KEYS.CATEGORIES,
       KEYS.SETTINGS,
+      KEYS.ACCOUNTS,
     ]);
     await AsyncStorage.setItem(KEYS.VERSION, DATA_VERSION);
     setTransactions([]);
     setBudgets([]);
     setCategories(ALL_DEFAULT_CATEGORIES);
-    setSettings({ currency: "INR", currencySymbol: "₹", themeMode: "system" });
+    setAccounts(DEFAULT_ACCOUNTS);
+    setSettings(DEFAULT_SETTINGS);
   }, []);
-
-  const getBudgetSpent = useCallback(
-    (budget: Budget) => {
-      const now = new Date();
-      if (budget.period === "monthly") {
-        return getMonthTransactions(now.getFullYear(), now.getMonth() + 1)
-          .filter((tx) => tx.type === "expense" && tx.category === budget.categoryName)
-          .reduce((sum, tx) => sum + tx.amount, 0);
-      }
-      const startOfWeek = new Date();
-      startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay());
-      return transactions
-        .filter((tx) => {
-          const txDate = new Date(tx.date);
-          return (
-            tx.type === "expense" &&
-            tx.category === budget.categoryName &&
-            txDate >= startOfWeek
-          );
-        })
-        .reduce((sum, tx) => sum + tx.amount, 0);
-    },
-    [transactions, getMonthTransactions]
-  );
 
   const value = useMemo(
     () => ({
       transactions,
       categories,
       budgets,
+      accounts,
       settings,
       isLoaded,
       addTransaction,
@@ -370,21 +364,29 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       updateBudget,
       deleteBudget,
       addCategory,
+      updateCategory,
       deleteCategory,
+      addAccount,
+      updateAccount,
+      deleteAccount,
       updateSettings,
       clearAllData,
       formatAmount,
       getMonthTransactions,
       getCategoryTotal,
-      getMonthlyData,
       getBudgetSpent,
+      getAccountBalance,
+      getTotalBalance,
     }),
     [
-      transactions, categories, budgets, settings, isLoaded,
+      transactions, categories, budgets, accounts, settings, isLoaded,
       addTransaction, updateTransaction, deleteTransaction,
       addBudget, updateBudget, deleteBudget,
-      addCategory, deleteCategory, updateSettings, clearAllData,
-      formatAmount, getMonthTransactions, getCategoryTotal, getMonthlyData, getBudgetSpent,
+      addCategory, updateCategory, deleteCategory,
+      addAccount, updateAccount, deleteAccount,
+      updateSettings, clearAllData,
+      formatAmount, getMonthTransactions, getCategoryTotal,
+      getBudgetSpent, getAccountBalance, getTotalBalance,
     ]
   );
 
