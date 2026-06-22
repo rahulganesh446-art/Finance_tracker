@@ -65,6 +65,7 @@ interface FinanceContextType {
   addCategory: (c: Omit<CategoryDef, "id" | "isDefault">) => Promise<void>;
   deleteCategory: (id: string) => Promise<void>;
   updateSettings: (s: Partial<UserSettings>) => Promise<void>;
+  clearAllData: () => Promise<void>;
   formatAmount: (amount: number) => string;
   getMonthTransactions: (year: number, month: number) => Transaction[];
   getCategoryTotal: (categoryName: string, type: TransactionType, year: number, month: number) => number;
@@ -140,8 +141,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [categories, setCategories] = useState<CategoryDef[]>(ALL_DEFAULT_CATEGORIES);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [settings, setSettings] = useState<UserSettings>({
-    currency: "USD",
-    currencySymbol: "$",
+    currency: "INR",
+    currencySymbol: "₹",
     themeMode: "system",
   });
   const [isLoaded, setIsLoaded] = useState(false);
@@ -156,13 +157,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           AsyncStorage.getItem(KEYS.SETTINGS),
         ]);
 
-        if (txRaw) {
-          setTransactions(JSON.parse(txRaw));
-        } else {
-          const sample = getSampleTransactions();
-          setTransactions(sample);
-          await AsyncStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify(sample));
-        }
+        if (txRaw) setTransactions(JSON.parse(txRaw));
         if (budRaw) setBudgets(JSON.parse(budRaw));
         if (catRaw) setCategories(JSON.parse(catRaw));
         if (setRaw) setSettings(JSON.parse(setRaw));
@@ -307,6 +302,14 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [getMonthTransactions]
   );
 
+  const clearAllData = useCallback(async () => {
+    await AsyncStorage.multiRemove([KEYS.TRANSACTIONS, KEYS.BUDGETS, KEYS.CATEGORIES, KEYS.SETTINGS]);
+    setTransactions([]);
+    setBudgets([]);
+    setCategories(ALL_DEFAULT_CATEGORIES);
+    setSettings({ currency: "INR", currencySymbol: "₹", themeMode: "system" });
+  }, []);
+
   const getBudgetSpent = useCallback(
     (budget: Budget) => {
       const now = new Date();
@@ -347,6 +350,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       addCategory,
       deleteCategory,
       updateSettings,
+      clearAllData,
       formatAmount,
       getMonthTransactions,
       getCategoryTotal,
@@ -357,7 +361,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       transactions, categories, budgets, settings, isLoaded,
       addTransaction, updateTransaction, deleteTransaction,
       addBudget, updateBudget, deleteBudget,
-      addCategory, deleteCategory, updateSettings,
+      addCategory, deleteCategory, updateSettings, clearAllData,
       formatAmount, getMonthTransactions, getCategoryTotal, getMonthlyData, getBudgetSpent,
     ]
   );

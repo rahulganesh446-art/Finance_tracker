@@ -19,7 +19,7 @@ import { useColors } from "@/hooks/useColors";
 export default function SettingsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { settings, updateSettings, transactions, categories } = useFinance();
+  const { settings, updateSettings, transactions, categories, clearAllData } = useFinance();
   const [showCurrency, setShowCurrency] = useState(false);
 
   const topInsetPad = Platform.OS === "web" ? 67 : insets.top;
@@ -30,13 +30,16 @@ export default function SettingsScreen() {
   const handleClearData = () => {
     Alert.alert(
       "Clear All Data",
-      "This will permanently delete all your transactions and budgets. This cannot be undone.",
+      "This will permanently delete all your transactions, budgets, and reset settings. This cannot be undone.",
       [
         { text: "Cancel", style: "cancel" },
         {
-          text: "Clear",
+          text: "Clear Everything",
           style: "destructive",
-          onPress: () => Alert.alert("Info", "To reset data, reinstall the app or clear app storage."),
+          onPress: async () => {
+            await clearAllData();
+            Alert.alert("Done", "All data has been cleared.");
+          },
         },
       ]
     );

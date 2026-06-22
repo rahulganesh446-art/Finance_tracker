@@ -52,9 +52,9 @@ export default function AddTransactionScreen() {
     if (!existing) setSelectedCategory("");
   }, [type]);
 
-  const allCats = [...categories, ...ALL_DEFAULT_CATEGORIES].filter(
-    (c) => c.type === catTab || catTab === "all"
-  );
+  const allCats = [...categories, ...ALL_DEFAULT_CATEGORIES]
+    .filter((c, i, arr) => arr.findIndex((x) => x.name === c.name) === i)
+    .filter((c) => c.type === catTab || catTab === "all");
 
   const selectedCatDef = [...categories, ...ALL_DEFAULT_CATEGORIES].find(
     (c) => c.name === selectedCategory

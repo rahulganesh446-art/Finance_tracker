@@ -34,7 +34,7 @@ export function TransactionItem({ transaction, onPress }: TransactionItemProps) 
   const iconColor = cat?.color ?? "#8D96A0";
   const isExpense = transaction.type === "expense";
 
-  const handleLongPress = () => {
+  const handleDelete = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     Alert.alert("Delete Transaction", "Are you sure you want to delete this transaction?", [
       { text: "Cancel", style: "cancel" },
@@ -47,37 +47,42 @@ export function TransactionItem({ transaction, onPress }: TransactionItemProps) 
   };
 
   return (
-    <TouchableOpacity
-      style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
-      onPress={onPress}
-      onLongPress={handleLongPress}
-      activeOpacity={0.75}
-    >
-      <View style={[styles.iconWrap, { backgroundColor: iconColor + "22" }]}>
-        <Feather name={iconName as any} size={18} color={iconColor} />
-      </View>
-      <View style={styles.info}>
-        <Text style={[styles.category, { color: colors.foreground }]} numberOfLines={1}>
-          {transaction.category}
-        </Text>
-        <Text style={[styles.desc, { color: colors.mutedForeground }]} numberOfLines={1}>
-          {transaction.description || formatDate(transaction.date)}
-        </Text>
-      </View>
-      <View style={styles.right}>
-        <Text
-          style={[
-            styles.amount,
-            { color: isExpense ? colors.expense : colors.income },
-          ]}
-        >
-          {isExpense ? "−" : "+"}{formatAmount(transaction.amount)}
-        </Text>
-        <Text style={[styles.date, { color: colors.mutedForeground }]}>
-          {formatDate(transaction.date)}
-        </Text>
-      </View>
-    </TouchableOpacity>
+    <View style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <TouchableOpacity style={styles.mainArea} onPress={onPress} activeOpacity={0.75}>
+        <View style={[styles.iconWrap, { backgroundColor: iconColor + "22" }]}>
+          <Feather name={iconName as any} size={18} color={iconColor} />
+        </View>
+        <View style={styles.info}>
+          <Text style={[styles.category, { color: colors.foreground }]} numberOfLines={1}>
+            {transaction.category}
+          </Text>
+          <Text style={[styles.desc, { color: colors.mutedForeground }]} numberOfLines={1}>
+            {transaction.description || formatDate(transaction.date)}
+          </Text>
+        </View>
+        <View style={styles.right}>
+          <Text
+            style={[
+              styles.amount,
+              { color: isExpense ? colors.expense : colors.income },
+            ]}
+          >
+            {isExpense ? "−" : "+"}{formatAmount(transaction.amount)}
+          </Text>
+          <Text style={[styles.date, { color: colors.mutedForeground }]}>
+            {formatDate(transaction.date)}
+          </Text>
+        </View>
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.deleteBtn, { borderLeftColor: colors.border }]}
+        onPress={handleDelete}
+        activeOpacity={0.7}
+        hitSlop={4}
+      >
+        <Feather name="trash-2" size={15} color={colors.expense} />
+      </TouchableOpacity>
+    </View>
   );
 }
 
@@ -85,11 +90,24 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 14,
     borderRadius: 14,
     borderWidth: 1,
-    gap: 12,
     marginBottom: 8,
+    overflow: "hidden",
+  },
+  mainArea: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    padding: 14,
+    gap: 12,
+  },
+  deleteBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    alignItems: "center",
+    justifyContent: "center",
+    borderLeftWidth: 1,
   },
   iconWrap: {
     width: 44,
