@@ -1,0 +1,55 @@
+Design and develop a personal finance management mobile application called "MyMoney" with the following specifications:
+
+1. **Overall Design**
+   - Clean, modern, minimalistic UI with intuitive navigation.
+   - Use a bottom navigation bar with five tabs: Records, Analysis, Budgets, Accounts, Categories.
+   - Consistent color scheme: red for expenses, green for income, neutral tones for totals and backgrounds.
+   - Rounded cards and charts for summaries.
+
+2. **Home/Records Screen**
+   - Display monthly summary at the top: Expense, Income, Total.
+   - Show transaction list with category, payment method, amount, and date.
+   - Include a floating "+" button to add new records (income, expense, transfer).
+
+3. **Add Transaction Screen**
+   - Tabs for Income, Expense, Transfer.
+   - Fields for Account, Category, Notes, and Amount (with calculator-style keypad).
+   - Date and time selector for transaction entry.
+   - Option to add new accounts or categories dynamically.
+
+4. **Budgets Screen**
+   - Show total budget and total spent for the month.
+   - Allow setting category-wise budgets (Baby, Beauty, Bills, Car, Clothing, Education, Electronics, etc.).
+   - Option to copy budget limits from past months.
+   - Display progress bars or indicators for each category.
+
+5. **Analysis Screen**
+   - Expense overview with circular charts showing category distribution.
+   - Percentage breakdown of expenses by category.
+   - Income vs Expense comparison charts.
+
+6. **Categories Screen**
+   - Preloaded categories for both income (Salary, Rental, Refunds, etc.) and expenses (Food, Beauty, Bills, etc.).
+   - Option to add new categories with custom icons.
+
+7. **Accounts Screen**
+   - Manage multiple accounts: Card, Cash, Savings.
+   - Show balances for each account.
+   - Option to add new accounts.
+
+8. **Reminders & Notifications**
+   - Daily reminder option to add expenses.
+   - Toggle switch to enable/disable reminders.
+
+9. **Onboarding & Setup**
+   - Welcome screen with currency selection (support multiple currencies).
+   - Option to send crash reports and usage statistics with toggle.
+   - Tutorial pop-ups explaining categories and features.
+
+10. **Functional Requirements**
+    - Persistent storage of transactions, budgets, and categories.
+    - Ability to edit, delete, and update records.
+    - Automatic calculation of totals and category percentages.
+    - Smooth transitions and responsive design for mobile devices.
+
+Ensure the app matches the **visual style and layout shown in the screenshots** while implementing all the above functions.
