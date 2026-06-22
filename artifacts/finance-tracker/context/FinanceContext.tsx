@@ -319,7 +319,13 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const clearAllData = useCallback(async () => {
-    await AsyncStorage.multiRemove([KEYS.TRANSACTIONS, KEYS.BUDGETS, KEYS.CATEGORIES, KEYS.SETTINGS]);
+    await AsyncStorage.multiRemove([
+      KEYS.TRANSACTIONS,
+      KEYS.BUDGETS,
+      KEYS.CATEGORIES,
+      KEYS.SETTINGS,
+    ]);
+    await AsyncStorage.setItem(KEYS.VERSION, DATA_VERSION);
     setTransactions([]);
     setBudgets([]);
     setCategories(ALL_DEFAULT_CATEGORIES);
