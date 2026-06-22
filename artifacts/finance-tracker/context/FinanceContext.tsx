@@ -75,11 +75,14 @@ interface FinanceContextType {
 
 const FinanceContext = createContext<FinanceContextType | null>(null);
 
+const DATA_VERSION = "v3_clean";
+
 const KEYS = {
   TRANSACTIONS: "@finance_transactions",
   BUDGETS: "@finance_budgets",
   CATEGORIES: "@finance_categories",
   SETTINGS: "@finance_settings",
+  VERSION: "@finance_data_version",
 };
 
 function genId(): string {
@@ -150,6 +153,19 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
+        const storedVersion = await AsyncStorage.getItem(KEYS.VERSION);
+        if (storedVersion !== DATA_VERSION) {
+          await AsyncStorage.multiRemove([
+            KEYS.TRANSACTIONS,
+            KEYS.BUDGETS,
+            KEYS.CATEGORIES,
+            KEYS.SETTINGS,
+          ]);
+          await AsyncStorage.setItem(KEYS.VERSION, DATA_VERSION);
+          setIsLoaded(true);
+          return;
+        }
+
         const [txRaw, budRaw, catRaw, setRaw] = await Promise.all([
           AsyncStorage.getItem(KEYS.TRANSACTIONS),
           AsyncStorage.getItem(KEYS.BUDGETS),
